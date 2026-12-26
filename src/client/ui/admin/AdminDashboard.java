@@ -63,8 +63,8 @@ public class AdminDashboard extends JFrame {
 
         // Dang ky cac man hinh (se thay bang Panel that o Chang 4 - 7)
         contentPanel.add(createPlaceholder("Tong quan & Thong ke (F08)"), "DASHBOARD");
-        contentPanel.add(createPlaceholder("Quan ly Phong tro (F02)"), "ROOMS");
-        contentPanel.add(createPlaceholder("Quan ly Nguoi thue (F03)"), "TENANTS");
+        contentPanel.add(new RoomPanel(socketClient), "ROOMS");
+        contentPanel.add(new TenantPanel(socketClient), "TENANTS");
         contentPanel.add(createPlaceholder("Quan ly Hop dong (F04)"), "CONTRACTS");
         contentPanel.add(createPlaceholder("Quan ly Dien nuoc (Utility)"), "UTILITIES");
         contentPanel.add(createPlaceholder("Quan ly Hoa don (F05)"), "INVOICES");
