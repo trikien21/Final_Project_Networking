@@ -32,7 +32,7 @@ import client.ui.common.UITheme;
 
 public class PaymentPanel extends JPanel {
     private static final String[] COLUMNS = {
-            "ID", "Ma GD", "Invoice ID", "So tien", "Phuong thuc", "Ma tham chieu", "Thoi gian", "Trang thai", "Ghi chu"
+            "ID", "Mã giao dịch", "ID hóa đơn", "Số tiền", "Phương thức", "Mã tham chiếu", "Thời gian", "Trạng thái", "Ghi chú"
     };
 
     private final PaymentController controller;
@@ -53,7 +53,7 @@ public class PaymentPanel extends JPanel {
     public PaymentPanel(SocketClient socketClient) {
         this.controller = new PaymentController(socketClient);
         initUI();
-        loadPayments();
+        AsyncTask.onShow(this, this::loadPayments);
     }
 
     private void initUI() {
@@ -75,20 +75,19 @@ public class PaymentPanel extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.setBackground(UITheme.BG_CARD);
 
-        left.add(UITheme.createLabel("Tim kiem (Ma GD/Invoice ID/Ref):"));
+        left.add(UITheme.createLabel("Tìm giao dịch, hóa đơn"));
         txtSearch = UITheme.createTextField(16);
         left.add(txtSearch);
 
-        left.add(UITheme.createLabel("Trang thai:"));
-        cboFilterStatus = new JComboBox<>(new String[] { "TAT CA", "COMPLETED", "VOIDED" });
-        cboFilterStatus.setFont(UITheme.FONT_BODY);
+        left.add(UITheme.createLabel("Trạng thái"));
+        cboFilterStatus = UITheme.comboBox(new String[] { "TAT CA", "COMPLETED", "VOIDED" });
         left.add(cboFilterStatus);
 
-        JButton btnSearch = UITheme.createPrimaryButton("Tim kiem");
+        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
         btnSearch.addActionListener(e -> searchPayments());
         left.add(btnSearch);
 
-        JButton btnRefresh = UITheme.createSecondaryButton("Tai lai");
+        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cboFilterStatus.setSelectedIndex(0);
@@ -127,7 +126,7 @@ public class PaymentPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
-        JLabel lblTitle = new JLabel("Ghi nhan thanh toan");
+        JLabel lblTitle = new JLabel("Ghi nhận thanh toán");
         lblTitle.setFont(UITheme.FONT_SUBTITLE);
         lblTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblTitle, BorderLayout.NORTH);
@@ -142,8 +141,7 @@ public class PaymentPanel extends JPanel {
         txtPaymentCode = UITheme.createTextField(15);
         txtInvoiceId = UITheme.createTextField(15);
         txtAmount = UITheme.createTextField(15);
-        cboMethod = new JComboBox<>(new String[] { "CASH", "BANK_TRANSFER", "QR" });
-        cboMethod.setFont(UITheme.FONT_BODY);
+        cboMethod = UITheme.comboBox(new String[] { "CASH", "BANK_TRANSFER", "QR" });
         txtReference = UITheme.createTextField(15);
 
         txtNote = new JTextArea(3, 15);
@@ -154,12 +152,12 @@ public class PaymentPanel extends JPanel {
         noteScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
         int r = 0;
-        r = addField(form, gbc, r, "Ma giao dich (*)", txtPaymentCode);
-        r = addField(form, gbc, r, "ID Hoa don (*)", txtInvoiceId);
-        r = addField(form, gbc, r, "So tien thu (*)", txtAmount);
-        r = addField(form, gbc, r, "Phuong thuc", cboMethod);
-        r = addField(form, gbc, r, "Ma tham chieu ngan hang", txtReference);
-        addField(form, gbc, r, "Ghi chu", noteScroll);
+        r = addField(form, gbc, r, "Mã giao dịch (*)", txtPaymentCode);
+        r = addField(form, gbc, r, "ID hóa đơn (*)", txtInvoiceId);
+        r = addField(form, gbc, r, "Số tiền thu (*)", txtAmount);
+        r = addField(form, gbc, r, "Phương thức", cboMethod);
+        r = addField(form, gbc, r, "Mã tham chiếu ngân hàng", txtReference);
+        addField(form, gbc, r, "Ghi chú", noteScroll);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setBackground(UITheme.BG_CARD);
@@ -171,16 +169,16 @@ public class PaymentPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnPay = UITheme.createSuccessButton("Ghi nhan TT");
-        btnPay.addActionListener(e -> handleRecordPayment());
+        JButton btnPay = UITheme.createSuccessButton("Ghi nhận");
+        btnPay.addActionListener(e -> handleRecordPayment(btnPay));
 
-        JButton btnVoid = UITheme.createDangerButton("Huy GD (VOID)");
+        JButton btnVoid = UITheme.createDangerButton("Hủy giao dịch");
         btnVoid.addActionListener(e -> handleVoidPayment());
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
-        JButton btnReload = UITheme.createPrimaryButton("Tai lai");
+        JButton btnReload = UITheme.createPrimaryButton("Tải lại");
         btnReload.addActionListener(e -> loadPayments());
 
         actions.add(btnPay);
@@ -255,7 +253,7 @@ public class PaymentPanel extends JPanel {
         txtNote.setText(str(tableModel.getValueAt(r, 8)));
     }
 
-    private void handleRecordPayment() {
+    private void handleRecordPayment(JButton btnPay) {
         String err = controller.validate(
                 txtPaymentCode.getText(), txtInvoiceId.getText(), txtAmount.getText());
         if (err != null) {
@@ -271,19 +269,24 @@ public class PaymentPanel extends JPanel {
                 txtReference.getText().trim().isEmpty() ? null : txtReference.getText().trim());
         data.put("note", txtNote.getText().trim());
 
+        btnPay.setEnabled(false);
         AsyncTask.run(this, () -> controller.recordPayment(data), msg -> {
+            btnPay.setEnabled(true);
             DialogUtil.showInfo(this, msg);
             clearForm();
             loadPayments();
-        }, ex -> DialogUtil.showError(this, ex.getMessage()));
+        }, ex -> {
+            btnPay.setEnabled(true);
+            DialogUtil.showError(this, ex.getMessage() + "\nKiểm tra lịch sử trước khi thu lại.");
+        });
     }
 
     private void handleVoidPayment() {
         if (selectedPaymentId == null) {
-            DialogUtil.showWarning(this, "Vui long chon giao dich thanh toan can huy.");
+            DialogUtil.showWarning(this, "Chọn giao dịch cần hủy.");
             return;
         }
-        if (!DialogUtil.confirm(this, "Ban co chac muon huy (VOIDED) giao dich " + txtPaymentCode.getText() + "?")) {
+        if (!DialogUtil.confirm(this, "Bạn muốn hủy giao dịch " + txtPaymentCode.getText() + "?")) {
             return;
         }
         Long id = selectedPaymentId;

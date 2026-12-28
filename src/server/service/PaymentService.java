@@ -68,6 +68,9 @@ public class PaymentService {
         String paymentCode = PayloadUtil.getRequiredString(map, "paymentCode", "ma giao dich");
         Long invoiceId = PayloadUtil.getRequiredLong(map, "invoiceId", "ID hoa don");
         BigDecimal amount = PayloadUtil.getRequiredBigDecimal(map, "amount", "so tien thanh toan");
+        if (amount.stripTrailingZeros().scale() > 2) {
+            throw ServerException.validation("Số tiền thu chỉ được có tối đa 2 chữ số thập phân.");
+        }
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw ServerException.validation("So tien thanh toan phai lon hon 0.");
         }

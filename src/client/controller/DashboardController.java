@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -34,7 +36,7 @@ public class DashboardController {
             return summary;
         }
         Map<String, Object> res = socketClient.sendRequest("GET_DASHBOARD_SUMMARY", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof Map ? (Map<String, Object>) data : new LinkedHashMap<>();
     }
@@ -45,7 +47,7 @@ public class DashboardController {
             List<Map<String, Object>> list = new ArrayList<>();
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("invoiceCode", "INV-202611-001");
-            row.put("fullName", "Nguyen Van An");
+            row.put("fullName", "Nguyễn Văn An");
             row.put("phone", "0909123456");
             row.put("dueDate", "2026-12-05");
             row.put("totalAmount", new BigDecimal("3593250.00"));
@@ -55,7 +57,7 @@ public class DashboardController {
             return list;
         }
         Map<String, Object> res = socketClient.sendRequest("GET_OVERDUE_INVOICES", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -64,10 +66,5 @@ public class DashboardController {
         return SessionManager.getInstance().getToken();
     }
 
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            String msg = res.get("message") != null ? String.valueOf(res.get("message")) : "Khong tai duoc thong ke.";
-            throw new IOException(msg);
-        }
-    }
+
 }

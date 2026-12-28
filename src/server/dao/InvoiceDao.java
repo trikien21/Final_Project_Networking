@@ -71,7 +71,7 @@ public class InvoiceDao {
     public List<Invoice> findByTenantId(Connection conn, Long tenantId) throws SQLException {
         String sql = SELECT_INVOICE
                 + " INNER JOIN contracts c ON i.contract_id = c.contract_id"
-                + " WHERE c.tenant_id = ? ORDER BY i.invoice_id DESC";
+                + " WHERE c.tenant_id = ? AND i.issued_date IS NOT NULL AND i.status <> 'DRAFT' ORDER BY i.invoice_id DESC";
         List<Invoice> list = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, tenantId);
@@ -87,7 +87,7 @@ public class InvoiceDao {
     public Long findTenantIdByInvoiceId(Connection conn, Long invoiceId) throws SQLException {
         String sql = "SELECT c.tenant_id FROM invoices i "
                 + "INNER JOIN contracts c ON i.contract_id = c.contract_id "
-                + "WHERE i.invoice_id = ?";
+                + "WHERE i.invoice_id = ? AND i.issued_date IS NOT NULL AND i.status <> 'DRAFT'";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, invoiceId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -178,16 +178,12 @@ public class InvoiceDao {
         throw new SQLException("Khong lay duoc invoice_id sau khi lap hoa don.");
     }
 
-    public int updateStatusAndIssuedDate(Connection conn, Long invoiceId, InvoiceStatus status, LocalDate issuedDate)
+    public int issue(Connection conn, Long invoiceId, LocalDate issuedDate, LocalDate dueDate)
             throws SQLException {
-        String sql = "UPDATE invoices SET status = ?, issued_date = ? WHERE invoice_id = ?";
+        String sql = "UPDATE invoices SET status = 'ISSUED', issued_date = ?, due_date = ? WHERE invoice_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, status.name());
-            if (issuedDate != null) {
-                ps.setDate(2, Date.valueOf(issuedDate));
-            } else {
-                ps.setNull(2, Types.DATE);
-            }
+            ps.setDate(1, Date.valueOf(issuedDate));
+            ps.setDate(2, Date.valueOf(dueDate));
             ps.setLong(3, invoiceId);
             return ps.executeUpdate();
         }

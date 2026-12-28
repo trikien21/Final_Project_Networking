@@ -1,11 +1,14 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import client.network.SessionManager;
 import client.network.SocketClient;
+import common.protocol.ProtocolConstants;
 
 public class LoginController {
     private final SocketClient socketClient;
@@ -14,12 +17,34 @@ public class LoginController {
         this.socketClient = socketClient;
     }
 
+    public boolean validAddress(String host) {
+        if ("localhost".equalsIgnoreCase(host)) return true;
+        String[] parts = host.split("\\.", -1);
+        if (parts.length != 4 || "0.0.0.0".equals(host)) return false;
+        for (String part : parts) {
+            if (!part.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(part) > 255) return false;
+        }
+        return true;
+    }
+
+    public void checkConnection(String host) throws IOException {
+        socketClient.setServerHost(host);
+        try {
+            Map<String, Object> response = socketClient.sendRequest(ProtocolConstants.ACTION_PING, null, null);
+            if (!Boolean.TRUE.equals(response.get("success")) || !"PONG".equals(response.get("data"))) {
+                throw new IOException("Máy chủ không trả lời đúng giao thức.");
+            }
+        } finally {
+            socketClient.close();
+        }
+    }
+
     public String validate(String username, String password) {
         if (username == null || username.trim().isEmpty()) {
-            return "Vui long nhap ten dang nhap";
+            return "Nhập tên đăng nhập.";
         }
         if (password == null || password.isEmpty()) {
-            return "Vui long nhap mat khau";
+            return "Nhập mật khẩu.";
         }
         return null;
     }
@@ -30,16 +55,10 @@ public class LoginController {
         data.put("username", username.trim());
         data.put("password", password);
         Map<String, Object> response = socketClient.sendRequest("LOGIN", null, data);
-        boolean success = Boolean.TRUE.equals(response.get("success"));
-        String message = response.get("message") != null
-                ? String.valueOf(response.get("message"))
-                : "Dang nhap that bai.";
-        if (!success) {
-            throw new IOException(message);
-        }
+        Vietnamese.checkSuccess(response);
         Object rawData = response.get("data");
         if (!(rawData instanceof Map)) {
-            throw new IOException("Du lieu phan hoi dang nhap khong hop le.");
+            throw new IOException("Phản hồi đăng nhập không hợp lệ.");
         }
         Map<String, Object> payload = (Map<String, Object>) rawData;
         String token = payload.get("token") != null ? String.valueOf(payload.get("token")) : "";

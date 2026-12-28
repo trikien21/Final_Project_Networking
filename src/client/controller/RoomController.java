@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -22,10 +24,10 @@ public class RoomController {
     }
 
     private void initDemoData() {
-        demoRooms.add(createDemoRoom("P101", 1, "20.5", "3000000", 2, "OCCUPIED", "Phong co ban cong"));
-        demoRooms.add(createDemoRoom("P102", 1, "18.0", "2700000", 2, "AVAILABLE", "Phong tang 1 gan cau thang"));
-        demoRooms.add(createDemoRoom("P201", 2, "25.0", "3500000", 3, "AVAILABLE", "Phong rong, co gac xep"));
-        demoRooms.add(createDemoRoom("P202", 2, "22.0", "3200000", 2, "MAINTENANCE", "Dang sua dieu hoa"));
+        demoRooms.add(createDemoRoom("P101", 1, "20.5", "3000000", 2, "OCCUPIED", "Phòng có ban công"));
+        demoRooms.add(createDemoRoom("P102", 1, "18.0", "2700000", 2, "AVAILABLE", "Phòng tầng 1 gần cầu thang"));
+        demoRooms.add(createDemoRoom("P201", 2, "25.0", "3500000", 3, "AVAILABLE", "Phòng rộng, có gác xép"));
+        demoRooms.add(createDemoRoom("P202", 2, "22.0", "3200000", 2, "MAINTENANCE", "Đang sửa điều hòa"));
     }
 
     private Map<String, Object> createDemoRoom(
@@ -48,43 +50,43 @@ public class RoomController {
 
     public String validate(String roomCode, String floorStr, String areaStr, String rentStr, String maxOccStr) {
         if (roomCode == null || roomCode.trim().isEmpty()) {
-            return "Vui long nhap ma phong (vi du: P101).";
+            return "Nhập mã phòng, ví dụ P101.";
         }
         if (floorStr != null && !floorStr.trim().isEmpty()) {
             try {
                 Integer.parseInt(floorStr.trim());
             } catch (NumberFormatException e) {
-                return "Tang phai la so nguyen.";
+                return "Tầng phải là số nguyên.";
             }
         }
         if (areaStr != null && !areaStr.trim().isEmpty()) {
             try {
                 BigDecimal area = new BigDecimal(areaStr.trim());
                 if (area.compareTo(BigDecimal.ZERO) <= 0) {
-                    return "Dien tich phai lon hon 0.";
+                    return "Diện tích phải lớn hơn 0.";
                 }
             } catch (NumberFormatException e) {
-                return "Dien tich khong hop le.";
+                return "Diện tích không hợp lệ.";
             }
         }
         if (rentStr == null || rentStr.trim().isEmpty()) {
-            return "Vui long nhap gia thue co ban.";
+            return "Nhập giá thuê cơ bản.";
         }
         try {
             BigDecimal rent = new BigDecimal(rentStr.trim());
             if (rent.compareTo(BigDecimal.ZERO) < 0) {
-                return "Gia thue khong duoc am.";
+                return "Giá thuê không được âm.";
             }
         } catch (NumberFormatException e) {
-            return "Gia thue phai la so hop le.";
+            return "Giá thuê phải là số hợp lệ.";
         }
         try {
             int maxOcc = Integer.parseInt(maxOccStr.trim());
             if (maxOcc <= 0) {
-                return "So nguoi toi da phai lon hon 0.";
+                return "Số người tối đa phải lớn hơn 0.";
             }
         } catch (Exception e) {
-            return "So nguoi toi da phai la so nguyen duong.";
+            return "Số người tối đa phải là số nguyên dương.";
         }
         return null;
     }
@@ -95,7 +97,7 @@ public class RoomController {
             return new ArrayList<>(demoRooms);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_ROOMS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -125,7 +127,7 @@ public class RoomController {
         filter.put("keyword", kw);
         filter.put("status", st);
         Map<String, Object> res = socketClient.sendRequest("SEARCH_ROOMS", getToken(), filter);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -135,17 +137,17 @@ public class RoomController {
             String newCode = String.valueOf(roomData.get("roomCode"));
             for (Map<String, Object> r : demoRooms) {
                 if (newCode.equalsIgnoreCase(String.valueOf(r.get("roomCode")))) {
-                    throw new IOException("Ma phong " + newCode + " da ton tai.");
+                    throw new IOException("Mã phòng " + newCode + " đã tồn tại.");
                 }
             }
             Map<String, Object> copy = new LinkedHashMap<>(roomData);
             copy.put("roomId", demoNextId++);
             demoRooms.add(copy);
-            return "Them phong thanh cong (Demo).";
+            return "Đã thêm phòng (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("ADD_ROOM", getToken(), roomData);
-        checkSuccess(res);
-        return getMessage(res, "Them phong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã thêm phòng.";
     }
 
     public String updateRoom(Long roomId, Map<String, Object> roomData) throws IOException {
@@ -154,45 +156,35 @@ public class RoomController {
                 if (roomId.equals(toLong(r.get("roomId")))) {
                     r.putAll(roomData);
                     r.put("roomId", roomId);
-                    return "Cap nhat phong thanh cong (Demo).";
+                    return "Đã cập nhật phòng (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay phong can cap nhat.");
+            throw new IOException("Không tìm thấy phòng cần cập nhật.");
         }
         Map<String, Object> payload = new LinkedHashMap<>(roomData);
         payload.put("roomId", roomId);
         Map<String, Object> res = socketClient.sendRequest("UPDATE_ROOM", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat phong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật phòng.";
     }
 
     public String deleteRoom(Long roomId) throws IOException {
         if (isDemoMode()) {
             boolean removed = demoRooms.removeIf(r -> roomId.equals(toLong(r.get("roomId"))));
             if (!removed) {
-                throw new IOException("Khong tim thay phong can xoa.");
+                throw new IOException("Không tìm thấy phòng cần xóa.");
             }
-            return "Xoa phong thanh cong (Demo).";
+            return "Đã xóa phòng (xem thử).";
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("roomId", roomId);
         Map<String, Object> res = socketClient.sendRequest("DELETE_ROOM", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Xoa phong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã xóa phòng.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

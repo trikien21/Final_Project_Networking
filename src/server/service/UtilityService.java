@@ -9,6 +9,7 @@ import java.util.Map;
 import common.enums.MeterStatus;
 import common.enums.UtilityType;
 import common.model.UtilityMeter;
+import common.model.Contract;
 import common.model.UtilityRate;
 import common.model.UtilityReading;
 import server.dao.ContractDao;
@@ -139,22 +140,33 @@ public class UtilityService {
         }
 
         return db.executeInTransaction(conn -> {
-            if (meterDao.findById(conn, meterId) == null) {
+            UtilityMeter meter = meterDao.findById(conn, meterId);
+            if (meter == null) {
                 throw ServerException.validation("Dong ho ID = " + meterId + " khong ton tai.");
             }
-            if (contractDao.findById(conn, contractId) == null) {
+            Contract contract = contractDao.findById(conn, contractId, true);
+            if (contract == null) {
                 throw ServerException.validation("Hop dong ID = " + contractId + " khong ton tai.");
             }
             UtilityRate rate = rateDao.findById(conn, rateId);
             if (rate == null) {
                 throw ServerException.validation("Don gia ID = " + rateId + " khong ton tai.");
             }
+            if (!meter.getRoomId().equals(contract.getRoomId())) {
+                throw ServerException.validation("Đồng hồ và hợp đồng phải cùng phòng.");
+            }
+            if (rate.getUtilityType() != meter.getUtilityType()) {
+                throw ServerException.validation("Đơn giá không đúng loại đồng hồ điện/nước.");
+            }
             if (readingDao.existsByMeterAndBillingMonth(conn, meterId, billingMonth)) {
                 throw ServerException.conflict(
                         "Dong ho nay da duoc ghi chi so cho ky " + billingMonth + " (DB-05).");
             }
 
-            BigDecimal unitPrice = unitPriceInput != null ? unitPriceInput : rate.getPricePerUnit();
+            BigDecimal unitPrice = rate.getPricePerUnit();
+            if (unitPriceInput != null && unitPriceInput.compareTo(unitPrice) != 0) {
+                throw ServerException.validation("Đơn giá không khớp với bảng giá. Hãy tải lại và chọn đúng giá.");
+            }
             BigDecimal consumption = curr.subtract(prev).setScale(2, RoundingMode.HALF_UP);
             BigDecimal amount = consumption.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
 

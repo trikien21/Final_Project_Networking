@@ -44,6 +44,7 @@ public class TenantDashboard extends JFrame {
     private CardLayout cardLayout;
     private JPanel contentPanel;
     private JLabel lblPageTitle;
+    private final JLabel reminder = new JLabel();
     private final Map<String, JButton> menuButtons = new LinkedHashMap<>();
     private String activeKey = "MY_ROOM";
 
@@ -66,11 +67,10 @@ public class TenantDashboard extends JFrame {
         this.portalController = new TenantPortalController(socketClient);
         this.notificationController = new NotificationController(socketClient);
         initUI();
-        loadAllTenantData();
     }
 
     private void initUI() {
-        setTitle("Rental Management System - Cong Nguoi Thue");
+        setTitle("Quản lý nhà trọ - Người thuê");
         setSize(1120, 700);
         setMinimumSize(new Dimension(960, 600));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -95,17 +95,12 @@ public class TenantDashboard extends JFrame {
         contentPanel.add(createNotificationsPanel(), "MY_NOTIFICATIONS");
 
         mainArea.add(contentPanel, BorderLayout.CENTER);
+        reminder.setForeground(UITheme.DANGER);
+        reminder.setBorder(BorderFactory.createEmptyBorder(0, 20, 12, 10));
+        mainArea.add(reminder, BorderLayout.SOUTH);
         add(mainArea, BorderLayout.CENTER);
 
-        switchSection("MY_ROOM", "Phong & Ho so cua toi");
-    }
-
-    private void loadAllTenantData() {
-        loadProfile();
-        loadContracts();
-        loadInvoices();
-        loadPayments();
-        loadNotifications();
+        switchSection("MY_ROOM", "Phòng và hồ sơ của tôi");
     }
 
     // ==================== 5 MAN HINH CONG NGUOI THUE ====================
@@ -121,24 +116,27 @@ public class TenantDashboard extends JFrame {
         lblNationalId = new JLabel("-");
         lblPhone = new JLabel("-");
         lblEmail = new JLabel("-");
-        cards.add(createInfoCard("Ho so ca nhan", new String[]{
-            "Ho va ten:", "So CCCD:", "So dien thoai:", "Email:"
+        cards.add(createInfoCard("Hồ sơ cá nhân", new String[]{
+            "Họ và tên: ", "Số CCCD: ", "Điện thoại: ", "Email: "
         }, new JLabel[]{lblFullName, lblNationalId, lblPhone, lblEmail}));
 
         lblRoomCode = new JLabel("-");
         lblFloorArea = new JLabel("-");
         lblMonthlyRent = new JLabel("-");
         lblContractInfo = new JLabel("-");
-        cards.add(createInfoCard("Thong tin phong dang thue", new String[]{
-            "Ma phong:", "Tang / Dien tich:", "Gia thue hang thang:", "Hop dong hien tai:"
+        cards.add(createInfoCard("Phòng đang thuê", new String[]{
+            "Mã phòng: ", "Tầng và diện tích: ", "Giá thuê mỗi tháng: ", "Hợp đồng hiện tại: "
         }, new JLabel[]{lblRoomCode, lblFloorArea, lblMonthlyRent, lblContractInfo}));
 
         root.add(cards, BorderLayout.NORTH);
 
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         bar.setBackground(UITheme.BG_LIGHT);
-        JButton btnReload = UITheme.createPrimaryButton("Tai lai thong tin");
-        btnReload.addActionListener(e -> loadProfile());
+        JButton btnReload = UITheme.createPrimaryButton("Tải lại thông tin");
+        btnReload.addActionListener(e -> {
+            loadProfile();
+            loadInvoices();
+        });
         bar.add(btnReload);
         root.add(bar, BorderLayout.CENTER);
 
@@ -158,7 +156,7 @@ public class TenantDashboard extends JFrame {
         lblTitle.setForeground(UITheme.PRIMARY);
         card.add(lblTitle, BorderLayout.NORTH);
 
-        JPanel grid = new JPanel(new GridLayout(labels.length, 2, 10, 12));
+        JPanel grid = new JPanel(new GridLayout(labels.length * 2, 1, 0, 5));
         grid.setBackground(UITheme.BG_CARD);
         for (int i = 0; i < labels.length; i++) {
             JLabel k = UITheme.createLabel(labels[i]);
@@ -174,9 +172,9 @@ public class TenantDashboard extends JFrame {
 
     private JPanel createContractsPanel() {
         contractModel = TableUtil.createReadOnlyModel(new String[]{
-            "Ma hop dong", "Phong", "Ngay bat dau", "Ngay ket thuc", "Tien thue", "Tien coc", "Ngay han", "Trang thai"
+            "Mã hợp đồng", "Phòng", "Ngày bắt đầu", "Ngày kết thúc", "Tiền thuê", "Tiền cọc", "Ngày thu", "Trạng thái"
         });
-        return createSimpleTableTab(contractModel, "Tai lai hop dong", this::loadContracts);
+        return createSimpleTableTab(contractModel, "Tải lại hợp đồng", this::loadContracts);
     }
 
     private JPanel createInvoicesPanel() {
@@ -185,19 +183,19 @@ public class TenantDashboard extends JFrame {
 
         JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         topBar.setBackground(UITheme.BG_LIGHT);
-        JButton btnReload = UITheme.createPrimaryButton("Tai lai hoa don");
+        JButton btnReload = UITheme.createPrimaryButton("Tải lại hóa đơn");
         btnReload.addActionListener(e -> loadInvoices());
         topBar.add(btnReload);
         root.add(topBar, BorderLayout.NORTH);
 
         invoiceModel = TableUtil.createReadOnlyModel(new String[]{
-            "ID", "Ma hoa don", "Ky HD", "Ngay PH", "Han thanh toan", "Tong tien", "Da tra", "Con no", "Trang thai"
+            "ID", "Mã hóa đơn", "Kỳ hóa đơn", "Ngày phát hành", "Hạn thanh toán", "Tổng tiền", "Đã trả", "Còn nợ", "Trạng thái"
         });
         JTable tblInv = new JTable(invoiceModel);
         TableUtil.styleTable(tblInv);
 
         invoiceDetailModel = TableUtil.createReadOnlyModel(new String[]{
-            "Loai", "Dien giai", "So luong", "Don vi", "Don gia", "Thanh tien"
+            "Loại", "Diễn giải", "Số lượng", "Đơn vị", "Đơn giá", "Thành tiền"
         });
         JTable tblDetail = new JTable(invoiceDetailModel);
         TableUtil.styleTable(tblDetail);
@@ -232,7 +230,7 @@ public class TenantDashboard extends JFrame {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)
         ));
-        JLabel lbl = new JLabel("Chi tiet khoan thu cua hoa don dang chon");
+        JLabel lbl = new JLabel("Chi tiết hóa đơn đang chọn");
         lbl.setFont(UITheme.FONT_BOLD);
         bottomCard.add(lbl, BorderLayout.NORTH);
         bottomCard.add(new JScrollPane(tblDetail), BorderLayout.CENTER);
@@ -247,9 +245,9 @@ public class TenantDashboard extends JFrame {
 
     private JPanel createPaymentsPanel() {
         paymentModel = TableUtil.createReadOnlyModel(new String[]{
-            "Ma GD", "Invoice ID", "So tien", "Phuong thuc", "Ma tham chieu", "Thoi gian", "Trang thai", "Ghi chu"
+            "Mã giao dịch", "ID hóa đơn", "Số tiền", "Phương thức", "Mã tham chiếu", "Thời gian", "Trạng thái", "Ghi chú"
         });
-        return createSimpleTableTab(paymentModel, "Tai lai lich su thanh toan", this::loadPayments);
+        return createSimpleTableTab(paymentModel, "Tải lại lịch sử thanh toán", this::loadPayments);
     }
 
     private JPanel createNotificationsPanel() {
@@ -257,7 +255,7 @@ public class TenantDashboard extends JFrame {
         root.setBackground(UITheme.BG_LIGHT);
 
         notiModel = TableUtil.createReadOnlyModel(new String[]{
-            "ID", "Loai", "Tieu de", "Thoi gian gui", "Da doc luc"
+            "ID", "Loại", "Tiêu đề", "Gửi lúc", "Đã đọc lúc"
         });
         JTable tbl = new JTable(notiModel);
         TableUtil.styleTable(tbl);
@@ -276,7 +274,7 @@ public class TenantDashboard extends JFrame {
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)
         ));
 
-        JLabel lbl = new JLabel("Noi dung thong bao");
+        JLabel lbl = new JLabel("Nội dung thông báo");
         lbl.setFont(UITheme.FONT_SUBTITLE);
         detailCard.add(lbl, BorderLayout.NORTH);
 
@@ -290,10 +288,10 @@ public class TenantDashboard extends JFrame {
         JPanel btns = new JPanel(new GridLayout(1, 2, 8, 0));
         btns.setBackground(UITheme.BG_CARD);
 
-        JButton btnRead = UITheme.createSuccessButton("Danh dau da doc");
+        JButton btnRead = UITheme.createSuccessButton("Đánh dấu đã đọc");
         btnRead.addActionListener(e -> {
             if (selectedNotiId == null) {
-                DialogUtil.showWarning(this, "Vui long chon thong bao.");
+                DialogUtil.showWarning(this, "Chọn một thông báo.");
                 return;
             }
             Long id = selectedNotiId;
@@ -303,7 +301,7 @@ public class TenantDashboard extends JFrame {
             }, err -> DialogUtil.showError(this, err.getMessage()));
         });
 
-        JButton btnReload = UITheme.createSecondaryButton("Tai lai");
+        JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> loadNotifications());
 
         btns.add(btnRead);
@@ -353,9 +351,11 @@ public class TenantDashboard extends JFrame {
             lblPhone.setText(str(p.get("phone")));
             lblEmail.setText(str(p.get("email")));
             lblRoomCode.setText(str(p.get("roomCode")));
-            lblFloorArea.setText("Tang " + str(p.get("floor")) + " | " + str(p.get("areaM2")) + " m2");
-            lblMonthlyRent.setText(str(p.get("monthlyRent")) + " VND");
-            lblContractInfo.setText(str(p.get("contractCode")) + " (" + str(p.get("contractStatus")) + ")");
+            lblFloorArea.setText("Tầng " + str(p.get("floor")) + " | " + str(p.get("areaM2")) + " m²");
+            lblMonthlyRent.setText(str(p.get("monthlyRent")) + " đ");
+            String status = client.Vietnamese.label(p.get("contractStatus"));
+            String code = str(p.get("contractCode"));
+            lblContractInfo.setText(status.isEmpty() ? code : code + " (" + status + ")");
         }, err -> DialogUtil.showError(this, err.getMessage()));
     }
 
@@ -373,6 +373,7 @@ public class TenantDashboard extends JFrame {
 
     private void loadInvoices() {
         AsyncTask.run(this, portalController::getMyInvoices, list -> {
+            reminder.setText(TenantPortalController.paymentReminder(list, java.time.LocalDate.now()));
             invoiceModel.setRowCount(0);
             invoiceDetailModel.setRowCount(0);
             for (Map<String, Object> i : list) {
@@ -416,7 +417,7 @@ public class TenantDashboard extends JFrame {
         AsyncTask.run(this, () -> notificationController.getNotifications(true), list -> {
             for (Map<String, Object> n : list) {
                 if (String.valueOf(id).equals(String.valueOf(n.get("notificationId")))) {
-                    txtNotiContent.setText("Tieu de: " + str(n.get("title")) + "\n\n" + str(n.get("content")));
+                    txtNotiContent.setText("Tiêu đề: " + str(n.get("title")) + "\n\n" + str(n.get("content")));
                     return;
                 }
             }
@@ -434,11 +435,11 @@ public class TenantDashboard extends JFrame {
         brandPanel.setBackground(UITheme.SIDEBAR_BG);
         brandPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel lblBrand = new JLabel("RENTAL SYSTEM");
+        JLabel lblBrand = new JLabel("NHÀ TRỌ");
         lblBrand.setFont(UITheme.FONT_SUBTITLE);
         lblBrand.setForeground(Color.WHITE);
 
-        JLabel lblRole = new JLabel("Cong thong tin Nguoi thue");
+        JLabel lblRole = new JLabel("Dành cho người thuê");
         lblRole.setFont(UITheme.FONT_BODY);
         lblRole.setForeground(new Color(148, 163, 184));
 
@@ -450,11 +451,11 @@ public class TenantDashboard extends JFrame {
         menuPanel.setBackground(UITheme.SIDEBAR_BG);
         menuPanel.setBorder(BorderFactory.createEmptyBorder(4, 10, 10, 10));
 
-        addMenuItem(menuPanel, "MY_ROOM", "Phong & Ho so");
-        addMenuItem(menuPanel, "MY_CONTRACTS", "Hop dong");
-        addMenuItem(menuPanel, "MY_INVOICES", "Hoa don");
-        addMenuItem(menuPanel, "MY_PAYMENTS", "Thanh toan");
-        addMenuItem(menuPanel, "MY_NOTIFICATIONS", "Thong bao");
+        addMenuItem(menuPanel, "MY_ROOM", "Phòng và hồ sơ");
+        addMenuItem(menuPanel, "MY_CONTRACTS", "Hợp đồng");
+        addMenuItem(menuPanel, "MY_INVOICES", "Hóa đơn");
+        addMenuItem(menuPanel, "MY_PAYMENTS", "Thanh toán");
+        addMenuItem(menuPanel, "MY_NOTIFICATIONS", "Thông báo");
 
         JPanel menuWrapper = new JPanel(new BorderLayout());
         menuWrapper.setBackground(UITheme.SIDEBAR_BG);
@@ -465,7 +466,7 @@ public class TenantDashboard extends JFrame {
         footerPanel.setBackground(UITheme.SIDEBAR_BG);
         footerPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 16, 16));
 
-        JButton btnLogout = UITheme.createDangerButton("Dang xuat");
+        JButton btnLogout = UITheme.createDangerButton("Đăng xuất");
         btnLogout.addActionListener(e -> handleLogout());
         footerPanel.add(btnLogout, BorderLayout.CENTER);
         sidebar.add(footerPanel, BorderLayout.SOUTH);
@@ -515,14 +516,14 @@ public class TenantDashboard extends JFrame {
                 BorderFactory.createEmptyBorder(0, 20, 0, 20)
         ));
 
-        lblPageTitle = UITheme.createTitleLabel("Phong & Ho so cua toi");
+        lblPageTitle = UITheme.createTitleLabel("Phòng và hồ sơ của tôi");
         header.add(lblPageTitle, BorderLayout.WEST);
 
         JPanel userBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 16));
         userBox.setBackground(UITheme.BG_CARD);
 
         String username = SessionManager.getInstance().getUsername();
-        JLabel lblUser = new JLabel("Nguoi thue: " + (username != null ? username : "Tenant"));
+        JLabel lblUser = new JLabel("Người thuê: " + (username != null ? username : "Người thuê"));
         lblUser.setFont(UITheme.FONT_BOLD);
         lblUser.setForeground(UITheme.TEXT_MUTED);
         userBox.add(lblUser);
@@ -535,6 +536,16 @@ public class TenantDashboard extends JFrame {
         activeKey = key;
         lblPageTitle.setText(title);
         cardLayout.show(contentPanel, key);
+        switch (key) {
+            case "MY_ROOM":
+                loadProfile();
+                loadInvoices();
+                break;
+            case "MY_CONTRACTS": loadContracts(); break;
+            case "MY_INVOICES": loadInvoices(); break;
+            case "MY_PAYMENTS": loadPayments(); break;
+            case "MY_NOTIFICATIONS": loadNotifications(); break;
+        }
 
         for (Map.Entry<String, JButton> entry : menuButtons.entrySet()) {
             JButton btn = entry.getValue();
@@ -549,10 +560,15 @@ public class TenantDashboard extends JFrame {
     }
 
     private void handleLogout() {
-        if (DialogUtil.confirm(this, "Ban co chac chan muon dang xuat khong?")) {
-            loginController.logout();
-            dispose();
-            new LoginFrame(socketClient).setVisible(true);
+        if (DialogUtil.confirm(this, "Bạn muốn đăng xuất?")) {
+            setEnabled(false);
+            AsyncTask.run(this, () -> {
+                loginController.logout();
+                return null;
+            }, done -> {
+                dispose();
+                new LoginFrame(socketClient).setVisible(true);
+            }, error -> setEnabled(true));
         }
     }
 

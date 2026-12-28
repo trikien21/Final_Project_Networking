@@ -1,7 +1,10 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +20,28 @@ public class TenantPortalController {
         this.socketClient = socketClient;
     }
 
+    // Nhắc trước 3 ngày, ưu tiên hóa đơn có hạn sớm nhất.
+    public static String paymentReminder(List<Map<String, Object>> invoices, LocalDate today) {
+        LocalDate earliest = null;
+        String code = "";
+        int count = 0;
+        for (Map<String, Object> invoice : invoices) {
+            Object status = invoice.get("status");
+            if (!"ISSUED".equals(status) && !"PARTIALLY_PAID".equals(status)) continue;
+            LocalDate due = LocalDate.parse(invoice.get("dueDate").toString());
+            if (due.isAfter(today.plusDays(3))) continue;
+            count++;
+            if (earliest == null || due.isBefore(earliest)) {
+                earliest = due;
+                code = invoice.get("invoiceCode").toString();
+            }
+        }
+        if (count == 0) return "";
+        String note = earliest.isBefore(today) ? "đã quá hạn" : "đến hạn";
+        return "Có " + count + " hóa đơn cần thanh toán. " + code + " " + note
+                + " ngày " + earliest + ". Xem mục Hóa đơn.";
+    }
+
     private boolean isDemoMode() {
         return "DEMO_TOKEN".equals(SessionManager.getInstance().getToken());
     }
@@ -25,7 +50,7 @@ public class TenantPortalController {
     public Map<String, Object> getMyProfile() throws IOException {
         if (isDemoMode()) {
             Map<String, Object> p = new LinkedHashMap<>();
-            p.put("fullName", "Nguyen Van An");
+            p.put("fullName", "Nguyễn Văn An");
             p.put("nationalId", "079200012345");
             p.put("phone", "0909123456");
             p.put("email", "an.nguyen@gmail.com");
@@ -38,7 +63,7 @@ public class TenantPortalController {
             return p;
         }
         Map<String, Object> res = socketClient.sendRequest("GET_MY_PROFILE", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof Map ? (Map<String, Object>) data : new LinkedHashMap<>();
     }
@@ -60,7 +85,7 @@ public class TenantPortalController {
             return list;
         }
         Map<String, Object> res = socketClient.sendRequest("GET_MY_CONTRACTS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -68,10 +93,12 @@ public class TenantPortalController {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getMyInvoices() throws IOException {
         if (isDemoMode()) {
-            return new InvoiceController(socketClient).getAllInvoices();
+            return new InvoiceController(socketClient).getAllInvoices().stream()
+                    .filter(inv -> !"DRAFT".equals(inv.get("status")) && inv.get("issuedDate") != null)
+                    .toList();
         }
         Map<String, Object> res = socketClient.sendRequest("GET_MY_INVOICES", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -86,7 +113,7 @@ public class TenantPortalController {
             return new PaymentController(socketClient).getAllPayments();
         }
         Map<String, Object> res = socketClient.sendRequest("GET_MY_PAYMENTS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -95,10 +122,5 @@ public class TenantPortalController {
         return SessionManager.getInstance().getToken();
     }
 
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            String msg = res.get("message") != null ? String.valueOf(res.get("message")) : "Khong tai duoc du lieu.";
-            throw new IOException(msg);
-        }
-    }
+
 }

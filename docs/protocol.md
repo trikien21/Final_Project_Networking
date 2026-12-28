@@ -1,6 +1,6 @@
 # Đặc tả giao thức TCP/JSON – Rental Management System
 
-Tài liệu thống nhất giữa **Client (Kien)** và **Server & Database (Quyen)** dựa trên package dùng chung `src/common/`.
+Tài liệu thống nhất giữa **Client (Quyền)** và **Server & Database (Kiên)** dựa trên package dùng chung `src/common/`.
 
 ---
 
@@ -55,7 +55,7 @@ Tài liệu thống nhất giữa **Client (Kien)** và **Server & Database (Quy
 ```json
 {
   "success": false,
-  "code": "VALIDATION_ERROR",
+  "code": "CONFLICT",
   "message": "Ma phong P103 da ton tai.",
   "data": null
 }
@@ -83,7 +83,7 @@ Tài liệu thống nhất giữa **Client (Kien)** và **Server & Database (Quy
 ### 4.1. Hệ thống & Xác thực (F01)
 | Hằng số | Giá trị | Quyền | `data` gửi lên | `data` trả về |
 | :--- | :--- | :--- | :--- | :--- |
-| `ACTION_PING` | `PING` | Public | `null` | `"PONG"` hoặc thông tin Server |
+| `ACTION_PING` | `PING` | Public | `null` | `"PONG"` |
 | `ACTION_LOGIN` | `LOGIN` | Public | `{ username, password }` | `{ token, user: User }` |
 | `ACTION_LOGOUT` | `LOGOUT` | Đã đăng nhập | `null` | `null` |
 | `ACTION_GET_CURRENT_USER` | `GET_CURRENT_USER` | Đã đăng nhập | `null` | `User` |
@@ -134,9 +134,9 @@ Tài liệu thống nhất giữa **Client (Kien)** và **Server & Database (Quy
 | Hằng số | Giá trị | Quyền | `data` gửi lên | `data` trả về |
 | :--- | :--- | :--- | :--- | :--- |
 | `ACTION_GET_ALL_INVOICES` | `GET_ALL_INVOICES` | ADMIN | `null` | `List<Invoice>` (kèm `paidAmount`, `remainingAmount`) |
-| `ACTION_GET_INVOICE_DETAIL` | `GET_INVOICE_DETAIL` | ADMIN / chủ hóa đơn | `{ invoiceId }` | `Invoice` (có `details`) hoặc `List<InvoiceDetail>` |
+| `ACTION_GET_INVOICE_DETAIL` | `GET_INVOICE_DETAIL` | ADMIN / chủ hóa đơn | `{ invoiceId }` | `Invoice` (có `details`) |
 | `ACTION_CREATE_INVOICE` | `CREATE_INVOICE` | ADMIN | `Invoice` (kèm `details`) | `Invoice` |
-| `ACTION_ISSUE_INVOICE` | `ISSUE_INVOICE` | ADMIN | `{ invoiceId }` | `Invoice` |
+| `ACTION_ISSUE_INVOICE` | `ISSUE_INVOICE` | ADMIN | `{ invoiceId, dueDate? }` (bỏ trống trường này để giữ hạn cũ, hạn không trước ngày phát hành) | `Invoice` |
 | `ACTION_CANCEL_INVOICE` | `CANCEL_INVOICE` | ADMIN | `{ invoiceId }` | `Invoice` |
 
 ### 4.7. Quản lý thanh toán (F06)

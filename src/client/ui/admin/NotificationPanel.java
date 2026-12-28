@@ -31,7 +31,7 @@ import client.ui.common.UITheme;
 
 public class NotificationPanel extends JPanel {
     private static final String[] COLUMNS = {
-            "ID", "User ID", "Invoice ID", "Loai", "Tieu de", "Noi dung", "Thoi gian gui", "Da doc luc", "Trang thai"
+            "ID", "ID tài khoản", "ID hóa đơn", "Loại", "Tiêu đề", "Nội dung", "Gửi lúc", "Đã đọc lúc", "Trạng thái"
     };
     private static final String[] TYPES = {
             "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
@@ -53,7 +53,7 @@ public class NotificationPanel extends JPanel {
     public NotificationPanel(SocketClient socketClient) {
         this.controller = new NotificationController(socketClient);
         initUI();
-        loadNotifications();
+        AsyncTask.onShow(this, this::loadNotifications);
     }
 
     private void initUI() {
@@ -72,18 +72,17 @@ public class NotificationPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(12, 16, 12, 16)));
 
-        bar.add(UITheme.createLabel("Loai thong bao:"));
-        cboFilterType = new JComboBox<>(new String[] {
+        bar.add(UITheme.createLabel("Loại thông báo"));
+        cboFilterType = UITheme.comboBox(new String[] {
                 "TAT CA", "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
         });
-        cboFilterType.setFont(UITheme.FONT_BODY);
         bar.add(cboFilterType);
 
-        JButton btnFilter = UITheme.createPrimaryButton("Loc");
+        JButton btnFilter = UITheme.createPrimaryButton("Lọc");
         btnFilter.addActionListener(e -> loadNotifications());
         bar.add(btnFilter);
 
-        JButton btnReload = UITheme.createSecondaryButton("Tai lai");
+        JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> {
             cboFilterType.setSelectedIndex(0);
             loadNotifications();
@@ -127,7 +126,7 @@ public class NotificationPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
-        JLabel lblTitle = new JLabel("Gui & Xem chi tiet thong bao");
+        JLabel lblTitle = new JLabel("Chi tiết thông báo");
         lblTitle.setFont(UITheme.FONT_SUBTITLE);
         lblTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblTitle, BorderLayout.NORTH);
@@ -141,8 +140,7 @@ public class NotificationPanel extends JPanel {
 
         txtUserId = UITheme.createTextField(15);
         txtInvoiceId = UITheme.createTextField(15);
-        cboType = new JComboBox<>(TYPES);
-        cboType.setFont(UITheme.FONT_BODY);
+        cboType = UITheme.comboBox(TYPES);
         txtTitle = UITheme.createTextField(15);
 
         txtContent = new JTextArea(4, 15);
@@ -153,11 +151,11 @@ public class NotificationPanel extends JPanel {
         contentScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
         int r = 0;
-        r = addField(form, gbc, r, "ID Tai khoan nhan (*)", txtUserId);
-        r = addField(form, gbc, r, "ID Hoa don (de trong neu chung)", txtInvoiceId);
-        r = addField(form, gbc, r, "Loai thong bao", cboType);
-        r = addField(form, gbc, r, "Tieu de (*)", txtTitle);
-        addField(form, gbc, r, "Noi dung (*)", contentScroll);
+        r = addField(form, gbc, r, "ID tài khoản nhận (*)", txtUserId);
+        r = addField(form, gbc, r, "ID hóa đơn (có thể để trống)", txtInvoiceId);
+        r = addField(form, gbc, r, "Loại thông báo", cboType);
+        r = addField(form, gbc, r, "Tiêu đề (*)", txtTitle);
+        addField(form, gbc, r, "Nội dung (*)", contentScroll);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setBackground(UITheme.BG_CARD);
@@ -169,16 +167,16 @@ public class NotificationPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnSend = UITheme.createSuccessButton("Gui thong bao");
+        JButton btnSend = UITheme.createSuccessButton("Gửi thông báo");
         btnSend.addActionListener(e -> handleSend());
 
-        JButton btnRead = UITheme.createPrimaryButton("Danh dau doc");
+        JButton btnRead = UITheme.createPrimaryButton("Đã đọc");
         btnRead.addActionListener(e -> handleMarkRead());
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
-        JButton btnReload = UITheme.createSecondaryButton("Tai lai");
+        JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> loadNotifications());
 
         actions.add(btnSend);
@@ -243,7 +241,7 @@ public class NotificationPanel extends JPanel {
 
     private void handleMarkRead() {
         if (selectedId == null) {
-            DialogUtil.showWarning(this, "Vui long chon thong bao can danh dau da doc.");
+            DialogUtil.showWarning(this, "Chọn thông báo cần đánh dấu đã đọc.");
             return;
         }
         Long id = selectedId;

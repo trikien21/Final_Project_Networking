@@ -32,8 +32,8 @@ import client.ui.common.UITheme;
 
 public class ContractPanel extends JPanel {
     private static final String[] COLUMNS = {
-            "ID", "Ma HD", "Room ID", "Phong", "Tenant ID", "Nguoi thue",
-            "Bat dau", "Ket thuc", "Tien thue", "Tien coc", "Ngay han", "Trang thai", "Dieu khoan"
+            "ID", "Mã hợp đồng", "ID phòng", "Phòng", "ID người thuê", "Người thuê",
+            "Bắt đầu", "Kết thúc", "Tiền thuê", "Tiền cọc", "Ngày thu", "Trạng thái", "Điều khoản"
     };
     private static final String[] STATUS_OPTIONS = {
             "DRAFT", "ACTIVE", "ENDED", "TERMINATED", "CANCELLED"
@@ -61,7 +61,7 @@ public class ContractPanel extends JPanel {
     public ContractPanel(SocketClient socketClient) {
         this.controller = new ContractController(socketClient);
         initUI();
-        loadContracts();
+        AsyncTask.onShow(this, this::loadContracts);
     }
 
     private void initUI() {
@@ -83,22 +83,21 @@ public class ContractPanel extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.setBackground(UITheme.BG_CARD);
 
-        left.add(UITheme.createLabel("Tim kiem (Ma HD/Phong/Ten):"));
+        left.add(UITheme.createLabel("Tìm mã, phòng, tên"));
         txtSearch = UITheme.createTextField(18);
         left.add(txtSearch);
 
-        left.add(UITheme.createLabel("Trang thai:"));
-        cboFilterStatus = new JComboBox<>(new String[] {
+        left.add(UITheme.createLabel("Trạng thái"));
+        cboFilterStatus = UITheme.comboBox(new String[] {
                 "TAT CA", "DRAFT", "ACTIVE", "ENDED", "TERMINATED", "CANCELLED"
         });
-        cboFilterStatus.setFont(UITheme.FONT_BODY);
         left.add(cboFilterStatus);
 
-        JButton btnSearch = UITheme.createPrimaryButton("Tim kiem");
+        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
         btnSearch.addActionListener(e -> searchContracts());
         left.add(btnSearch);
 
-        JButton btnRefresh = UITheme.createSecondaryButton("Tai lai");
+        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cboFilterStatus.setSelectedIndex(0);
@@ -137,7 +136,7 @@ public class ContractPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
-        JLabel lblFormTitle = new JLabel("Chi tiet hop dong");
+        JLabel lblFormTitle = new JLabel("Chi tiết hợp đồng");
         lblFormTitle.setFont(UITheme.FONT_SUBTITLE);
         lblFormTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblFormTitle, BorderLayout.NORTH);
@@ -159,8 +158,7 @@ public class ContractPanel extends JPanel {
         txtDeposit.setText("0");
         txtDueDay = UITheme.createTextField(15);
         txtDueDay.setText("5");
-        cboStatus = new JComboBox<>(STATUS_OPTIONS);
-        cboStatus.setFont(UITheme.FONT_BODY);
+        cboStatus = UITheme.comboBox(STATUS_OPTIONS);
 
         txtTerms = new JTextArea(2, 15);
         txtTerms.setFont(UITheme.FONT_BODY);
@@ -170,16 +168,16 @@ public class ContractPanel extends JPanel {
         termsScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
         int row = 0;
-        row = addField(form, gbc, row, "Ma hop dong (*)", txtContractCode);
-        row = addField(form, gbc, row, "ID Phong (*)", txtRoomId);
-        row = addField(form, gbc, row, "ID Nguoi thue (*)", txtTenantId);
-        row = addField(form, gbc, row, "Ngay bat dau (yyyy-MM-dd) (*)", txtStartDate);
-        row = addField(form, gbc, row, "Ngay ket thuc (yyyy-MM-dd) (*)", txtEndDate);
-        row = addField(form, gbc, row, "Tien thue hang thang (*)", txtMonthlyRent);
-        row = addField(form, gbc, row, "Tien dat coc (*)", txtDeposit);
-        row = addField(form, gbc, row, "Ngay den han (1-28) (*)", txtDueDay);
-        row = addField(form, gbc, row, "Trang thai", cboStatus);
-        addField(form, gbc, row, "Dieu khoan / Ghi chu", termsScroll);
+        row = addField(form, gbc, row, "Mã hợp đồng (*)", txtContractCode);
+        row = addField(form, gbc, row, "ID phòng (*)", txtRoomId);
+        row = addField(form, gbc, row, "ID người thuê (*)", txtTenantId);
+        row = addField(form, gbc, row, "Ngày bắt đầu (yyyy-MM-dd) (*)", txtStartDate);
+        row = addField(form, gbc, row, "Ngày kết thúc (yyyy-MM-dd) (*)", txtEndDate);
+        row = addField(form, gbc, row, "Tiền thuê hằng tháng (*)", txtMonthlyRent);
+        row = addField(form, gbc, row, "Tiền đặt cọc (*)", txtDeposit);
+        row = addField(form, gbc, row, "Ngày thu tiền (1–28) (*)", txtDueDay);
+        row = addField(form, gbc, row, "Trạng thái", cboStatus);
+        addField(form, gbc, row, "Điều khoản, ghi chú", termsScroll);
 
         JPanel formWrapper = new JPanel(new BorderLayout());
         formWrapper.setBackground(UITheme.BG_CARD);
@@ -189,22 +187,22 @@ public class ContractPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(3, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnCreate = UITheme.createSuccessButton("Tao moi");
+        JButton btnCreate = UITheme.createSuccessButton("Tạo mới");
         btnCreate.addActionListener(e -> handleCreate());
 
-        JButton btnUpdate = UITheme.createPrimaryButton("Cap nhat");
+        JButton btnUpdate = UITheme.createPrimaryButton("Cập nhật");
         btnUpdate.addActionListener(e -> handleUpdate());
 
-        JButton btnActivate = UITheme.createButton("Kich hoat", UITheme.SUCCESS);
-        btnActivate.addActionListener(e -> handleChangeStatus("ACTIVATE_CONTRACT", "ACTIVE", "kich hoat"));
+        JButton btnActivate = UITheme.createButton("Kích hoạt", UITheme.SUCCESS);
+        btnActivate.addActionListener(e -> handleChangeStatus("ACTIVATE_CONTRACT", "ACTIVE", "kích hoạt"));
 
-        JButton btnEnd = UITheme.createButton("Ket thuc", UITheme.WARNING);
-        btnEnd.addActionListener(e -> handleChangeStatus("END_CONTRACT", "ENDED", "ket thuc"));
+        JButton btnEnd = UITheme.createButton("Kết thúc", UITheme.WARNING);
+        btnEnd.addActionListener(e -> handleChangeStatus("END_CONTRACT", "ENDED", "kết thúc"));
 
-        JButton btnTerminate = UITheme.createDangerButton("Cham dut");
-        btnTerminate.addActionListener(e -> handleChangeStatus("TERMINATE_CONTRACT", "TERMINATED", "cham dut som"));
+        JButton btnTerminate = UITheme.createDangerButton("Chấm dứt");
+        btnTerminate.addActionListener(e -> handleChangeStatus("TERMINATE_CONTRACT", "TERMINATED", "chấm dứt sớm"));
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
         actions.add(btnCreate);
@@ -327,7 +325,7 @@ public class ContractPanel extends JPanel {
 
     private void handleUpdate() {
         if (selectedContractId == null) {
-            DialogUtil.showWarning(this, "Vui long chon hop dong can cap nhat.");
+            DialogUtil.showWarning(this, "Chọn hợp đồng cần cập nhật.");
             return;
         }
         String err = controller.validate(
@@ -353,10 +351,10 @@ public class ContractPanel extends JPanel {
 
     private void handleChangeStatus(String action, String targetStatus, String label) {
         if (selectedContractId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot hop dong trong bang.");
+            DialogUtil.showWarning(this, "Chọn một hợp đồng trong bảng.");
             return;
         }
-        if (!DialogUtil.confirm(this, "Ban co chac muon " + label + " hop dong " + txtContractCode.getText() + "?")) {
+        if (!DialogUtil.confirm(this, "Bạn muốn " + label + " hợp đồng " + txtContractCode.getText() + "?")) {
             return;
         }
         Long id = selectedContractId;

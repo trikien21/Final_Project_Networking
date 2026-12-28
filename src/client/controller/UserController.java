@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -46,22 +48,22 @@ public class UserController {
 
     public String validateCreate(String username, String password, String role, String tenantIdStr) {
         if (username == null || username.trim().length() < 3) {
-            return "Ten dang nhap phai co it nhat 3 ky tu.";
+            return "Tên đăng nhập phải có ít nhất 3 ký tự.";
         }
         if (password == null || password.length() < 6) {
-            return "Mat khau phai co it nhat 6 ky tu.";
+            return "Mật khẩu phải có ít nhất 6 ký tự.";
         }
         if ("ADMIN".equals(role)) {
             if (tenantIdStr != null && !tenantIdStr.trim().isEmpty()) {
-                return "Tai khoan ADMIN khong duoc gan Tenant ID.";
+                return "Tài khoản quản trị không được gắn với người thuê.";
             }
         } else {
             try {
                 if (Long.parseLong(tenantIdStr.trim()) <= 0) {
-                    return "Tai khoan TENANT bat buoc phai co Tenant ID > 0.";
+                    return "Tài khoản người thuê cần ID người thuê lớn hơn 0.";
                 }
             } catch (Exception e) {
-                return "Tai khoan TENANT bat buoc phai nhap Tenant ID hop le.";
+                return "Nhập ID người thuê hợp lệ.";
             }
         }
         return null;
@@ -73,7 +75,7 @@ public class UserController {
             return new ArrayList<>(demoUsers);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_USERS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -102,10 +104,10 @@ public class UserController {
             Long tenantId = toLong(data.get("tenantId"));
             for (Map<String, Object> u : demoUsers) {
                 if (uname.equalsIgnoreCase(String.valueOf(u.get("username")))) {
-                    throw new IOException("Ten dang nhap " + uname + " da ton tai.");
+                    throw new IOException("Tên đăng nhập " + uname + " đã tồn tại.");
                 }
                 if (tenantId != null && tenantId.equals(toLong(u.get("tenantId")))) {
-                    throw new IOException("Nguoi thue ID " + tenantId + " da co tai khoan lien ket.");
+                    throw new IOException("Người thuê số " + tenantId + " đã có tài khoản liên kết.");
                 }
             }
             demoUsers.add(createDemoUser(
@@ -114,11 +116,11 @@ public class UserController {
                     tenantId,
                     String.valueOf(data.getOrDefault("status", "ACTIVE"))
             ));
-            return "Tao tai khoan thanh cong (Demo).";
+            return "Đã tạo tài khoản (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("CREATE_USER", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Tao tai khoan thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã tạo tài khoản.";
     }
 
     public String updateStatus(Long userId, String status) throws IOException {
@@ -126,46 +128,36 @@ public class UserController {
             for (Map<String, Object> u : demoUsers) {
                 if (userId.equals(toLong(u.get("userId")))) {
                     u.put("status", status);
-                    return "Da doi trang thai tai khoan sang " + status + " (Demo).";
+                    return "Trạng thái tài khoản mới: " + Vietnamese.label(status) + " (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay tai khoan.");
+            throw new IOException("Không tìm thấy tài khoản.");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("userId", userId);
         payload.put("status", status);
         Map<String, Object> res = socketClient.sendRequest("UPDATE_USER_STATUS", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat trang thai tai khoan thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật trạng thái tài khoản.";
     }
 
     public String resetPassword(Long userId, String newPassword) throws IOException {
         if (newPassword == null || newPassword.length() < 6) {
-            throw new IOException("Mat khau moi phai co it nhat 6 ky tu.");
+            throw new IOException("Mật khẩu mới phải có ít nhất 6 ký tự.");
         }
         if (isDemoMode()) {
-            return "Da dat lai mat khau cho User ID " + userId + " thanh cong (Demo).";
+            return "Đã đặt lại mật khẩu cho tài khoản số " + userId + " (xem thử).";
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("userId", userId);
         payload.put("newPassword", newPassword);
         Map<String, Object> res = socketClient.sendRequest("RESET_PASSWORD", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Dat lai mat khau thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã đặt lại mật khẩu.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

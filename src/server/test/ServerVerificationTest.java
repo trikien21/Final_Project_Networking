@@ -277,15 +277,48 @@ public class ServerVerificationTest {
             check("RECORD_UTILITY_READING curr < prev -> VALIDATION_ERROR (DB-04)",
                     !badReading.isSuccess() && ProtocolConstants.CODE_VALIDATION_ERROR.equals(badReading.getCode()));
 
+            Response wrongPrice = client.send(new Request(ProtocolConstants.ACTION_RECORD_UTILITY_READING, adminToken,
+                    mapOf("meterId", 1L, "contractId", 1L, "rateId", 1L, "billingMonth", "2026-12-01",
+                            "readingDate", "2026-12-28", "previousReading", 210, "currentReading", 220, "unitPrice", 1)));
+            check("Reject wrong utility price", ProtocolConstants.CODE_VALIDATION_ERROR.equals(wrongPrice.getCode()));
+            Response reading = client.send(new Request(ProtocolConstants.ACTION_RECORD_UTILITY_READING, adminToken,
+                    mapOf("meterId", 1L, "contractId", 1L, "rateId", 1L, "billingMonth", "2026-12-01",
+                            "readingDate", "2026-12-28", "previousReading", 210, "currentReading", 220)));
+            check("Use stored rate", reading.isSuccess()
+                    && ((Number) ((Map<?, ?>) reading.getData()).get("amount")).doubleValue() == 35000);
+
+            Response mine = client.send(new Request(ProtocolConstants.ACTION_GET_MY_INVOICES, tenantToken, null));
+            check("Hide draft in tenant list", mine.isSuccess() && ((List<?>) mine.getData()).size() == 1);
+            Response hidden = client.send(new Request(ProtocolConstants.ACTION_GET_INVOICE_DETAIL, tenantToken,
+                    mapOf("invoiceId", 2L)));
+            check("Hide draft details", ProtocolConstants.CODE_FORBIDDEN.equals(hidden.getCode()));
+
             // 8. Invoice + Concurrent Payment (DB-06, DB-08, DB-09 + SELECT FOR UPDATE)
             Map<String, Object> detailItem = mapOf("itemType", "RENT", "description", "Test rent", "quantity", 1, "unit", "thang", "unitPrice", 1000000);
             List<Map<String, Object>> details = new ArrayList<>();
             details.add(detailItem);
             Response invRes = client.send(new Request(ProtocolConstants.ACTION_CREATE_INVOICE, adminToken,
                     mapOf("invoiceCode", "INV-TEST-901", "contractId", testContractId, "billingMonth", "2026-12-01",
-                            "dueDate", "2027-01-05", "status", "ISSUED", "details", details)));
-            check("CREATE_INVOICE ISSUED", invRes.isSuccess());
+                            "dueDate", LocalDate.now().minusDays(1).toString(), "status", "DRAFT", "details", details)));
+            check("CREATE_INVOICE DRAFT", invRes.isSuccess() && ((Map<?, ?>) invRes.getData()).get("issuedDate") == null);
             Long testInvoiceId = ((Number) ((Map<String, Object>) invRes.getData()).get("invoiceId")).longValue();
+            Response overdue = client.send(new Request(ProtocolConstants.ACTION_ISSUE_INVOICE, adminToken,
+                    mapOf("invoiceId", testInvoiceId)));
+            check("No backdating", ProtocolConstants.CODE_VALIDATION_ERROR.equals(overdue.getCode()));
+            Response issued = client.send(new Request(ProtocolConstants.ACTION_ISSUE_INVOICE, adminToken,
+                    mapOf("invoiceId", testInvoiceId, "dueDate", LocalDate.now().plusDays(5).toString())));
+            check("Issue with new deadline", issued.isSuccess()
+                    && LocalDate.now().toString().equals(((Map<?, ?>) issued.getData()).get("issuedDate"))
+                    && LocalDate.now().plusDays(5).toString().equals(((Map<?, ?>) issued.getData()).get("dueDate")));
+
+            Map<String, Object> edit = new java.util.LinkedHashMap<>((Map<String, Object>) cRes.getData());
+            edit.put("status", "ACTIVE");
+            edit.put("tenantId", 1L);
+            Response changed = client.send(new Request(ProtocolConstants.ACTION_UPDATE_CONTRACT, adminToken, edit));
+            check("Keep invoice owner", ProtocolConstants.CODE_CONFLICT.equals(changed.getCode()));
+            edit.put("tenantId", testTenantId);
+            edit.put("paymentDueDay", 12);
+            check("Allow due day change", client.send(new Request(ProtocolConstants.ACTION_UPDATE_CONTRACT, adminToken, edit)).isSuccess());
 
             Response dupInv = client.send(new Request(ProtocolConstants.ACTION_CREATE_INVOICE, adminToken,
                     mapOf("invoiceCode", "INV-TEST-902", "contractId", testContractId, "billingMonth", "2026-12-01",

@@ -30,7 +30,7 @@ import client.ui.common.UITheme;
 
 public class TenantPanel extends JPanel {
     private static final String[] COLUMNS = {
-            "ID", "Ho va ten", "CCCD", "So dien thoai", "Email", "Ngay sinh", "Dia chi", "Trang thai"
+            "ID", "Họ và tên", "CCCD", "Điện thoại", "Email", "Ngày sinh", "Địa chỉ", "Trạng thái"
     };
     private static final String[] STATUS_OPTIONS = { "ACTIVE", "INACTIVE" };
 
@@ -53,7 +53,7 @@ public class TenantPanel extends JPanel {
     public TenantPanel(SocketClient socketClient) {
         this.controller = new TenantController(socketClient);
         initUI();
-        loadTenants();
+        AsyncTask.onShow(this, this::loadTenants);
     }
 
     private void initUI() {
@@ -75,20 +75,19 @@ public class TenantPanel extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.setBackground(UITheme.BG_CARD);
 
-        left.add(UITheme.createLabel("Tim kiem (Ten/SDT/CCCD):"));
+        left.add(UITheme.createLabel("Tên, SĐT, CCCD"));
         txtSearch = UITheme.createTextField(18);
         left.add(txtSearch);
 
-        left.add(UITheme.createLabel("Trang thai:"));
-        cboFilterStatus = new JComboBox<>(new String[] { "TAT CA", "ACTIVE", "INACTIVE" });
-        cboFilterStatus.setFont(UITheme.FONT_BODY);
+        left.add(UITheme.createLabel("Trạng thái"));
+        cboFilterStatus = UITheme.comboBox(new String[] { "TAT CA", "ACTIVE", "INACTIVE" });
         left.add(cboFilterStatus);
 
-        JButton btnSearch = UITheme.createPrimaryButton("Tim kiem");
+        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
         btnSearch.addActionListener(e -> searchTenants());
         left.add(btnSearch);
 
-        JButton btnRefresh = UITheme.createSecondaryButton("Tai lai");
+        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cboFilterStatus.setSelectedIndex(0);
@@ -127,7 +126,7 @@ public class TenantPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
-        JLabel lblFormTitle = new JLabel("Ho so nguoi thue");
+        JLabel lblFormTitle = new JLabel("Hồ sơ người thuê");
         lblFormTitle.setFont(UITheme.FONT_SUBTITLE);
         lblFormTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblFormTitle, BorderLayout.NORTH);
@@ -144,8 +143,7 @@ public class TenantPanel extends JPanel {
         txtPhone = UITheme.createTextField(15);
         txtEmail = UITheme.createTextField(15);
         txtDob = UITheme.createTextField(15);
-        cboStatus = new JComboBox<>(STATUS_OPTIONS);
-        cboStatus.setFont(UITheme.FONT_BODY);
+        cboStatus = UITheme.comboBox(STATUS_OPTIONS);
 
         txtAddress = new JTextArea(2, 15);
         txtAddress.setFont(UITheme.FONT_BODY);
@@ -155,13 +153,13 @@ public class TenantPanel extends JPanel {
         addrScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
         int row = 0;
-        row = addField(form, gbc, row, "Ho va ten (*)", txtFullName);
-        row = addField(form, gbc, row, "So CCCD", txtNationalId);
-        row = addField(form, gbc, row, "So dien thoai (*)", txtPhone);
+        row = addField(form, gbc, row, "Họ và tên (*)", txtFullName);
+        row = addField(form, gbc, row, "Số CCCD", txtNationalId);
+        row = addField(form, gbc, row, "Số điện thoại (*)", txtPhone);
         row = addField(form, gbc, row, "Email", txtEmail);
-        row = addField(form, gbc, row, "Ngay sinh (yyyy-MM-dd)", txtDob);
-        row = addField(form, gbc, row, "Trang thai", cboStatus);
-        addField(form, gbc, row, "Dia chi thuong tru", addrScroll);
+        row = addField(form, gbc, row, "Ngày sinh (yyyy-MM-dd)", txtDob);
+        row = addField(form, gbc, row, "Trạng thái", cboStatus);
+        addField(form, gbc, row, "Địa chỉ thường trú", addrScroll);
 
         JPanel formWrapper = new JPanel(new BorderLayout());
         formWrapper.setBackground(UITheme.BG_CARD);
@@ -171,16 +169,16 @@ public class TenantPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnAdd = UITheme.createSuccessButton("Them moi");
+        JButton btnAdd = UITheme.createSuccessButton("Thêm mới");
         btnAdd.addActionListener(e -> handleAdd());
 
-        JButton btnUpdate = UITheme.createPrimaryButton("Cap nhat");
+        JButton btnUpdate = UITheme.createPrimaryButton("Cập nhật");
         btnUpdate.addActionListener(e -> handleUpdate());
 
-        JButton btnDelete = UITheme.createDangerButton("Xoa");
+        JButton btnDelete = UITheme.createDangerButton("Xóa");
         btnDelete.addActionListener(e -> handleDelete());
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
         actions.add(btnAdd);
@@ -288,7 +286,7 @@ public class TenantPanel extends JPanel {
 
     private void handleUpdate() {
         if (selectedTenantId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot nguoi thue de cap nhat.");
+            DialogUtil.showWarning(this, "Chọn người thuê cần cập nhật.");
             return;
         }
         String err = controller.validate(
@@ -312,10 +310,10 @@ public class TenantPanel extends JPanel {
 
     private void handleDelete() {
         if (selectedTenantId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot nguoi thue de xoa.");
+            DialogUtil.showWarning(this, "Chọn người thuê cần xóa.");
             return;
         }
-        if (!DialogUtil.confirm(this, "Ban co chac muon xoa nguoi thue " + txtFullName.getText() + " khong?")) {
+        if (!DialogUtil.confirm(this, "Bạn muốn xóa người thuê " + txtFullName.getText() + " không?")) {
             return;
         }
         Long id = selectedTenantId;

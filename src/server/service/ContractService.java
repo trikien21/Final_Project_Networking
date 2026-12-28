@@ -79,9 +79,15 @@ public class ContractService {
         Contract contract = parseAndValidateContract(map, contractId);
 
         return db.executeInTransaction(conn -> {
-            Contract existing = contractDao.findById(conn, contractId);
+            Contract existing = contractDao.findById(conn, contractId, true);
             if (existing == null) {
                 throw ServerException.notFound("Khong tim thay hop dong can cap nhat.");
+            }
+            boolean changed = !existing.getTenantId().equals(contract.getTenantId())
+                    || !existing.getRoomId().equals(contract.getRoomId());
+            if (changed && contractDao.hasHistory(conn, contractId)) {
+                throw ServerException.conflict("Hợp đồng đã có hóa đơn hoặc chỉ số điện nước. "
+                        + "Hãy lập hợp đồng mới để đổi người thuê hoặc phòng.");
             }
             if (roomDao.findById(conn, contract.getRoomId()) == null) {
                 throw ServerException.validation("Phong ID = " + contract.getRoomId() + " khong ton tai.");

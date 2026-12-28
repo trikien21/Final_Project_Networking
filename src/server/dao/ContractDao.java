@@ -39,11 +39,28 @@ public class ContractDao {
     }
 
     public Contract findById(Connection conn, Long contractId) throws SQLException {
-        String sql = SELECT_CONTRACT + " WHERE c.contract_id = ?";
+        return findById(conn, contractId, false);
+    }
+
+    public Contract findById(Connection conn, Long contractId, boolean forUpdate) throws SQLException {
+        String sql = SELECT_CONTRACT + " WHERE c.contract_id = ?" + (forUpdate ? " FOR UPDATE" : "");
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, contractId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? mapContract(rs) : null;
+            }
+        }
+    }
+
+    public boolean hasHistory(Connection conn, Long contractId) throws SQLException {
+        String sql = "SELECT EXISTS(SELECT 1 FROM invoices WHERE contract_id = ?) "
+                + "OR EXISTS(SELECT 1 FROM utility_readings WHERE contract_id = ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, contractId);
+            ps.setLong(2, contractId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getBoolean(1);
             }
         }
     }

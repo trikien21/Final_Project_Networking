@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -30,11 +32,11 @@ public class NotificationController {
         }
         demoInitialized = true;
         DEMO_NOTIFICATIONS.add(createDemoNoti(
-                2L, 1L, "INVOICE_ISSUED", "Hoa don ky thang 11/2026 da phat hanh",
-                "Vui long thanh toan hoa don INV-202611-001 truoc ngay 2026-12-05.", "SENT", null));
+                2L, 1L, "INVOICE_ISSUED", "Đã phát hành hóa đơn tháng 11/2026",
+                "Vui lòng thanh toán hóa đơn INV-202611-001 trước ngày 2026-12-05.", "SENT", null));
         DEMO_NOTIFICATIONS.add(createDemoNoti(
-                2L, 1L, "PAYMENT_OVERDUE", "Nhac han hoa don INV-202611-001",
-                "Hoa don cua ban con du no chua thanh toan du. Vui long kiem tra lai.", "SENT", null));
+                2L, 1L, "PAYMENT_OVERDUE", "Nhắc hạn hóa đơn INV-202611-001",
+                "Hóa đơn của bạn còn dư nợ. Vui lòng kiểm tra lại.", "SENT", null));
     }
 
     private static Map<String, Object> createDemoNoti(
@@ -61,25 +63,25 @@ public class NotificationController {
     public String validate(String userIdStr, String invoiceIdStr, String title, String content) {
         try {
             if (Long.parseLong(userIdStr.trim()) <= 0) {
-                return "ID tai khoan nhan phai lon hon 0.";
+                return "ID tài khoản nhận phải lớn hơn 0.";
             }
         } catch (Exception e) {
-            return "ID tai khoan nhan khong hop le.";
+            return "ID tài khoản nhận không hợp lệ.";
         }
         if (invoiceIdStr != null && !invoiceIdStr.trim().isEmpty()) {
             try {
                 if (Long.parseLong(invoiceIdStr.trim()) <= 0) {
-                    return "ID hoa don phai lon hon 0.";
+                    return "ID hóa đơn phải lớn hơn 0.";
                 }
             } catch (NumberFormatException e) {
-                return "ID hoa don khong hop le.";
+                return "ID hóa đơn không hợp lệ.";
             }
         }
         if (title == null || title.trim().isEmpty()) {
-            return "Vui long nhap tieu de thong bao.";
+            return "Nhập tiêu đề thông báo.";
         }
         if (content == null || content.trim().isEmpty()) {
-            return "Vui long nhap noi dung thong bao.";
+            return "Nhập nội dung thông báo.";
         }
         return null;
     }
@@ -101,7 +103,7 @@ public class NotificationController {
         }
         String action = myOnly ? "GET_MY_NOTIFICATIONS" : "GET_ALL_NOTIFICATIONS";
         Map<String, Object> res = socketClient.sendRequest(action, getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -117,11 +119,11 @@ public class NotificationController {
                     "SENT",
                     null);
             DEMO_NOTIFICATIONS.add(created);
-            return "Gui thong bao thanh cong (Demo).";
+            return "Đã gửi thông báo (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("CREATE_NOTIFICATION", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Gui thong bao thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã gửi thông báo.";
     }
 
     public String markAsRead(Long notificationId) throws IOException {
@@ -129,30 +131,20 @@ public class NotificationController {
             for (Map<String, Object> n : DEMO_NOTIFICATIONS) {
                 if (notificationId.equals(toLong(n.get("notificationId")))) {
                     n.put("readAt", LocalDateTime.now().format(DT_FMT));
-                    return "Da danh dau da doc (Demo).";
+                    return "Đã đánh dấu đã đọc (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay thong bao.");
+            throw new IOException("Không tìm thấy thông báo.");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("notificationId", notificationId);
         Map<String, Object> res = socketClient.sendRequest("MARK_NOTIFICATION_READ", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Da danh dau da doc.");
+        Vietnamese.checkSuccess(res);
+        return "Đã đánh dấu đã đọc.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

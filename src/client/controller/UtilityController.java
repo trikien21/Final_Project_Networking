@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -94,20 +96,20 @@ public class UtilityController {
 
     public String validateRate(String unit, String priceStr, String effectiveFromStr) {
         if (unit == null || unit.trim().isEmpty()) {
-            return "Vui long nhap don vi tinh (kWh hoac m3).";
+            return "Nhập đơn vị tính (kWh hoặc m³).";
         }
         try {
             BigDecimal price = new BigDecimal(priceStr.trim());
             if (price.compareTo(BigDecimal.ZERO) < 0) {
-                return "Don gia khong duoc am.";
+                return "Đơn giá không được âm.";
             }
         } catch (Exception e) {
-            return "Don gia phai la so hop le.";
+            return "Đơn giá phải là số hợp lệ.";
         }
         try {
             LocalDate.parse(effectiveFromStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay ap dung phai dung dinh dang yyyy-MM-dd.";
+            return "Ngày áp dụng phải có dạng yyyy-MM-dd.";
         }
         return null;
     }
@@ -118,7 +120,7 @@ public class UtilityController {
             return new ArrayList<>(demoRates);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_UTILITY_RATES", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -128,17 +130,17 @@ public class UtilityController {
             for (Map<String, Object> r : demoRates) {
                 if (String.valueOf(r.get("utilityType")).equals(data.get("utilityType"))
                         && String.valueOf(r.get("effectiveFrom")).equals(data.get("effectiveFrom"))) {
-                    throw new IOException("Da ton tai don gia cho loai dich vu va ngay ap dung nay.");
+                    throw new IOException("Đã có đơn giá cho dịch vụ này vào ngày đã chọn.");
                 }
             }
             Map<String, Object> copy = new LinkedHashMap<>(data);
             copy.put("rateId", nextRateId++);
             demoRates.add(copy);
-            return "Them don gia thanh cong (Demo).";
+            return "Đã thêm đơn giá (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("ADD_UTILITY_RATE", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Them don gia thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã thêm đơn giá.";
     }
 
     // --- 2. DONG HO (utility_meters) ---
@@ -146,18 +148,18 @@ public class UtilityController {
     public String validateMeter(String roomIdStr, String meterNo, String installedAtStr) {
         try {
             if (Long.parseLong(roomIdStr.trim()) <= 0) {
-                return "ID phong phai lon hon 0.";
+                return "ID phòng phải lớn hơn 0.";
             }
         } catch (Exception e) {
-            return "ID phong khong hop le.";
+            return "ID phòng không hợp lệ.";
         }
         if (meterNo == null || meterNo.trim().isEmpty()) {
-            return "Vui long nhap so seri dong ho.";
+            return "Nhập số sê-ri đồng hồ.";
         }
         try {
             LocalDate.parse(installedAtStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay lap dat phai dung dinh dang yyyy-MM-dd.";
+            return "Ngày lắp đặt phải có dạng yyyy-MM-dd.";
         }
         return null;
     }
@@ -168,7 +170,7 @@ public class UtilityController {
             return new ArrayList<>(demoMeters);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_UTILITY_METERS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -178,17 +180,17 @@ public class UtilityController {
             String no = String.valueOf(data.get("meterNumber"));
             for (Map<String, Object> m : demoMeters) {
                 if (no.equalsIgnoreCase(String.valueOf(m.get("meterNumber")))) {
-                    throw new IOException("So seri dong ho " + no + " da ton tai.");
+                    throw new IOException("Số sê-ri đồng hồ " + no + " đã tồn tại.");
                 }
             }
             Map<String, Object> copy = new LinkedHashMap<>(data);
             copy.put("meterId", nextMeterId++);
             demoMeters.add(copy);
-            return "Them dong ho thanh cong (Demo).";
+            return "Đã thêm đồng hồ (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("ADD_UTILITY_METER", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Them dong ho thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã thêm đồng hồ.";
     }
 
     // --- 3. GHI CHI SO (utility_readings) ---
@@ -199,39 +201,39 @@ public class UtilityController {
             String prevStr, String currStr, String unitPriceStr) {
         try {
             if (Long.parseLong(meterIdStr.trim()) <= 0)
-                return "ID dong ho phai > 0.";
+                return "ID đồng hồ phải lớn hơn 0.";
             if (Long.parseLong(contractIdStr.trim()) <= 0)
-                return "ID hop dong phai > 0.";
+                return "ID hợp đồng phải lớn hơn 0.";
             if (Long.parseLong(rateIdStr.trim()) <= 0)
-                return "ID don gia phai > 0.";
+                return "ID đơn giá phải lớn hơn 0.";
         } catch (Exception e) {
-            return "ID dong ho, hop dong va don gia phai la so nguyen duong.";
+            return "ID đồng hồ, hợp đồng và đơn giá phải là số nguyên dương.";
         }
         try {
             LocalDate bm = LocalDate.parse(billingMonthStr.trim());
             if (bm.getDayOfMonth() != 1) {
-                return "Ky hoa don (billing_month) phai la ngay dau thang, vi du: 2026-12-01.";
+                return "Kỳ hóa đơn phải là ngày đầu tháng, ví dụ 2026-12-01.";
             }
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ky hoa don phai dung dinh dang yyyy-MM-01.";
+            return "Kỳ hóa đơn phải có dạng yyyy-MM-01.";
         }
         try {
             LocalDate.parse(readingDateStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay ghi chi so phai dung dinh dang yyyy-MM-dd.";
+            return "Ngày ghi chỉ số phải có dạng yyyy-MM-dd.";
         }
         try {
             BigDecimal prev = new BigDecimal(prevStr.trim());
             BigDecimal curr = new BigDecimal(currStr.trim());
             BigDecimal price = new BigDecimal(unitPriceStr.trim());
             if (prev.compareTo(BigDecimal.ZERO) < 0 || price.compareTo(BigDecimal.ZERO) < 0) {
-                return "Chi so cu va don gia khong duoc am.";
+                return "Chỉ số cũ và đơn giá không được âm.";
             }
             if (curr.compareTo(prev) < 0) {
-                return "Chi so moi khong duoc nho hon chi so cu (DB-04).";
+                return "Chỉ số mới không được nhỏ hơn chỉ số cũ.";
             }
         } catch (Exception e) {
-            return "Chi so cu, chi so moi va don gia phai la so hop le.";
+            return "Chỉ số cũ, chỉ số mới và đơn giá phải là số hợp lệ.";
         }
         return null;
     }
@@ -242,7 +244,7 @@ public class UtilityController {
             return new ArrayList<>(demoReadings);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_UTILITY_READINGS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -254,7 +256,7 @@ public class UtilityController {
             for (Map<String, Object> r : demoReadings) {
                 if (meterId.equals(String.valueOf(r.get("meterId")))
                         && billingMonth.equals(String.valueOf(r.get("billingMonth")))) {
-                    throw new IOException("Dong ho nay da duoc ghi chi so cho ky " + billingMonth + " (DB-05).");
+                    throw new IOException("Đồng hồ đã có chỉ số trong kỳ " + billingMonth + ".");
                 }
             }
             BigDecimal prev = new BigDecimal(String.valueOf(data.get("previousReading")));
@@ -268,24 +270,16 @@ public class UtilityController {
             copy.put("consumption", consumption);
             copy.put("amount", amount);
             demoReadings.add(copy);
-            return "Ghi chi so thanh cong! Thanh tien: " + amount + " (Demo).";
+            return "Đã ghi chỉ số. Thành tiền: " + amount + " (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("RECORD_UTILITY_READING", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Ghi chi so thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã ghi chỉ số.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
     }
 
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
 
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
-    }
 }

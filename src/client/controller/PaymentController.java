@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -42,7 +44,7 @@ public class PaymentController {
         p1.put("transactionReference", "VCB99887766");
         p1.put("paymentDate", "2026-12-03 10:15:00");
         p1.put("status", "COMPLETED");
-        p1.put("note", "Thanh toan dot 1");
+        p1.put("note", "Thanh toán đợt 1");
         DEMO_PAYMENTS.add(p1);
     }
 
@@ -52,22 +54,25 @@ public class PaymentController {
 
     public String validate(String paymentCode, String invoiceIdStr, String amountStr) {
         if (paymentCode == null || paymentCode.trim().isEmpty()) {
-            return "Vui long nhap ma giao dich (vi du: PAY-202612-002).";
+            return "Nhập mã giao dịch, ví dụ PAY-202612-002.";
         }
         try {
             if (Long.parseLong(invoiceIdStr.trim()) <= 0) {
-                return "ID hoa don phai la so nguyen duong.";
+                return "ID hóa đơn phải là số nguyên dương.";
             }
         } catch (Exception e) {
-            return "ID hoa don khong hop le.";
+            return "ID hóa đơn không hợp lệ.";
         }
         try {
             BigDecimal amount = new BigDecimal(amountStr.trim());
+            if (amount.stripTrailingZeros().scale() > 2) {
+                return "Số tiền thu chỉ được có tối đa 2 chữ số thập phân.";
+            }
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                return "So tien thanh toan phai lon hon 0.";
+                return "Số tiền thanh toán phải lớn hơn 0.";
             }
         } catch (Exception e) {
-            return "So tien thanh toan phai la so hop le.";
+            return "Số tiền thanh toán phải là số hợp lệ.";
         }
         return null;
     }
@@ -78,7 +83,7 @@ public class PaymentController {
             return new ArrayList<>(DEMO_PAYMENTS);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_PAYMENTS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -109,22 +114,25 @@ public class PaymentController {
             String code = String.valueOf(data.get("paymentCode"));
             for (Map<String, Object> p : DEMO_PAYMENTS) {
                 if (code.equalsIgnoreCase(String.valueOf(p.get("paymentCode")))) {
-                    throw new IOException("Ma giao dich " + code + " da ton tai.");
+                    throw new IOException("Mã giao dịch " + code + " đã tồn tại.");
                 }
             }
             Long invoiceId = toLong(data.get("invoiceId"));
             Map<String, Object> inv = InvoiceController.findDemoInvoiceById(invoiceId);
             if (inv == null) {
-                throw new IOException("Khong tim thay hoa don ID = " + invoiceId);
+                throw new IOException("Không tìm thấy hóa đơn số " + invoiceId);
+            }
+            if ("DRAFT".equals(inv.get("status"))) {
+                throw new IOException("Hãy phát hành hóa đơn trước khi thu tiền.");
             }
             if ("CANCELLED".equals(inv.get("status"))) {
-                throw new IOException("Hoa don da bi huy, khong the thanh toan.");
+                throw new IOException("Hóa đơn đã bị hủy, không thể thanh toán.");
             }
             BigDecimal amount = InvoiceController.toBigDecimal(data.get("amount"));
             BigDecimal remaining = InvoiceController.toBigDecimal(inv.get("remainingAmount"));
             if (amount.compareTo(remaining) > 0) {
-                throw new IOException("So tien thanh toan (" + amount + ") vuot qua so du con lai ("
-                        + remaining + ") (DB-09).");
+                throw new IOException("Số tiền thanh toán (" + amount + ") vượt quá số dư còn lại ("
+                        + remaining + ").");
             }
 
             Map<String, Object> copy = new LinkedHashMap<>(data);
@@ -135,12 +143,12 @@ public class PaymentController {
 
             BigDecimal newPaid = sumCompletedForInvoice(invoiceId);
             InvoiceController.updateDemoInvoicePayment(invoiceId, newPaid);
-            return "Ghi nhan thanh toan thanh cong! Trang thai HD #" + invoiceId + ": " + inv.get("status")
-                    + " (Demo).";
+            return "Đã ghi nhận thanh toán. Trạng thái hóa đơn số " + invoiceId + ": " + Vietnamese.label(inv.get("status"))
+                    + " (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("RECORD_PAYMENT", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Ghi nhan thanh toan thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã ghi nhận thanh toán.";
     }
 
     public String voidPayment(Long paymentId) throws IOException {
@@ -148,22 +156,22 @@ public class PaymentController {
             for (Map<String, Object> p : DEMO_PAYMENTS) {
                 if (paymentId.equals(toLong(p.get("paymentId")))) {
                     if ("VOIDED".equals(p.get("status"))) {
-                        throw new IOException("Giao dich nay da bi huy truoc do.");
+                        throw new IOException("Giao dịch này đã bị hủy.");
                     }
                     p.put("status", "VOIDED");
                     Long invoiceId = toLong(p.get("invoiceId"));
                     BigDecimal newPaid = sumCompletedForInvoice(invoiceId);
                     InvoiceController.updateDemoInvoicePayment(invoiceId, newPaid);
-                    return "Da huy giao dich (VOIDED) va tinh lai trang thai hoa don (Demo).";
+                    return "Đã hủy giao dịch và cập nhật hóa đơn (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay giao dich thanh toan.");
+            throw new IOException("Không tìm thấy giao dịch thanh toán.");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("paymentId", paymentId);
         Map<String, Object> res = socketClient.sendRequest("VOID_PAYMENT", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Huy giao dich thanh toan thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã hủy giao dịch thanh toán.";
     }
 
     private BigDecimal sumCompletedForInvoice(Long invoiceId) {
@@ -178,16 +186,6 @@ public class PaymentController {
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

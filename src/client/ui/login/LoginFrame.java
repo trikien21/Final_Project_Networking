@@ -1,7 +1,6 @@
 package client.ui.login;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -21,6 +20,7 @@ import client.network.SessionManager;
 import client.network.SocketClient;
 import client.ui.admin.AdminDashboard;
 import client.ui.common.AsyncTask;
+import client.ui.common.DialogUtil;
 import client.ui.common.UITheme;
 import client.ui.tenant.TenantDashboard;
 
@@ -28,6 +28,8 @@ public class LoginFrame extends JFrame {
     private final SocketClient socketClient;
     private final LoginController loginController;
 
+    private JTextField txtHost;
+    private JButton btnCheck;
     private JTextField txtUsername;
     private JPasswordField txtPassword;
     private JLabel lblError;
@@ -39,10 +41,16 @@ public class LoginFrame extends JFrame {
         initUI();
     }
 
+    public void promptForServer() {
+        txtHost.setText("");
+        lblError.setText("Nhập IP Wi-Fi trên cửa sổ máy chủ.");
+        lblError.setForeground(UITheme.TEXT_MUTED);
+    }
+
     private void initUI() {
-        setTitle("Rental Management System - Dang nhap");
-        setSize(440, 470);
-        setMinimumSize(new Dimension(420, 450));
+        setTitle("Quản lý nhà trọ - Đăng nhập");
+        setSize(460, 610);
+        setMinimumSize(new Dimension(440, 600));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -53,7 +61,7 @@ public class LoginFrame extends JFrame {
         // Card dang nhap o giua
         JPanel card = new JPanel(new BorderLayout(0, 16));
         card.setBackground(UITheme.BG_CARD);
-        card.setPreferredSize(new Dimension(360, 385));
+        card.setPreferredSize(new Dimension(380, 505));
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(28, 28, 24, 28)));
@@ -62,10 +70,10 @@ public class LoginFrame extends JFrame {
         JPanel headerPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         headerPanel.setBackground(UITheme.BG_CARD);
 
-        JLabel lblBrand = UITheme.createTitleLabel("RENTAL MANAGEMENT");
+        JLabel lblBrand = UITheme.createTitleLabel("QUẢN LÝ NHÀ TRỌ");
         lblBrand.setHorizontalAlignment(SwingConstants.CENTER);
 
-        JLabel lblSub = new JLabel("He thong quan ly nha tro - Dang nhap");
+        JLabel lblSub = new JLabel("Đăng nhập để lưu và xem dữ liệu");
         lblSub.setFont(UITheme.FONT_BODY);
         lblSub.setForeground(UITheme.TEXT_MUTED);
         lblSub.setHorizontalAlignment(SwingConstants.CENTER);
@@ -84,32 +92,49 @@ public class LoginFrame extends JFrame {
 
         gbc.gridy = 0;
         gbc.insets = new Insets(0, 0, 6, 0);
-        formPanel.add(UITheme.createLabel("Ten dang nhap"), gbc);
+        formPanel.add(UITheme.createLabel("IP máy chủ"), gbc);
 
         gbc.gridy = 1;
+        gbc.insets = new Insets(0, 0, 14, 0);
+        JPanel address = new JPanel(new BorderLayout(8, 0));
+        address.setOpaque(false);
+        txtHost = UITheme.createTextField(12);
+        txtHost.setText(socketClient.getServerHost());
+        txtHost.setToolTipText("Ví dụ 192.168.1.10. Chạy một máy dùng 127.0.0.1");
+        btnCheck = UITheme.createSecondaryButton("Kiểm tra");
+        btnCheck.addActionListener(e -> checkConnection());
+        address.add(txtHost, BorderLayout.CENTER);
+        address.add(btnCheck, BorderLayout.EAST);
+        formPanel.add(address, gbc);
+
+        gbc.gridy = 2;
+        gbc.insets = new Insets(0, 0, 6, 0);
+        formPanel.add(UITheme.createLabel("Tên đăng nhập"), gbc);
+
+        gbc.gridy = 3;
         gbc.insets = new Insets(0, 0, 14, 0);
         txtUsername = UITheme.createTextField(20);
         formPanel.add(txtUsername, gbc);
 
-        gbc.gridy = 2;
+        gbc.gridy = 4;
         gbc.insets = new Insets(0, 0, 6, 0);
-        formPanel.add(UITheme.createLabel("Mat khau"), gbc);
+        formPanel.add(UITheme.createLabel("Mật khẩu"), gbc);
 
-        gbc.gridy = 3;
+        gbc.gridy = 5;
         gbc.insets = new Insets(0, 0, 10, 0);
         txtPassword = UITheme.createPasswordField(20);
         formPanel.add(txtPassword, gbc);
 
-        gbc.gridy = 4;
+        gbc.gridy = 6;
         gbc.insets = new Insets(0, 0, 12, 0);
         lblError = new JLabel(" ");
         lblError.setFont(UITheme.FONT_BODY);
         lblError.setForeground(UITheme.DANGER);
         formPanel.add(lblError, gbc);
 
-        gbc.gridy = 5;
+        gbc.gridy = 7;
         gbc.insets = new Insets(0, 0, 0, 0);
-        btnLogin = UITheme.createPrimaryButton("Dang nhap");
+        btnLogin = UITheme.createPrimaryButton("Đăng nhập");
         btnLogin.setPreferredSize(new Dimension(0, 40));
         btnLogin.addActionListener(e -> handleLogin());
         formPanel.add(btnLogin, gbc);
@@ -123,15 +148,21 @@ public class LoginFrame extends JFrame {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UITheme.BORDER),
                 BorderFactory.createEmptyBorder(12, 0, 0, 0)));
 
-        JButton btnDemoAdmin = UITheme.createSecondaryButton("Demo Admin");
+        JButton btnDemoAdmin = UITheme.createSecondaryButton("Thử quản trị");
         btnDemoAdmin.addActionListener(e -> openDemo("ADMIN"));
 
-        JButton btnDemoTenant = UITheme.createSecondaryButton("Demo Nguoi thue");
+        JButton btnDemoTenant = UITheme.createSecondaryButton("Thử người thuê");
         btnDemoTenant.addActionListener(e -> openDemo("TENANT"));
 
         demoPanel.add(btnDemoAdmin);
         demoPanel.add(btnDemoTenant);
-        card.add(demoPanel, BorderLayout.SOUTH);
+        JPanel preview = new JPanel(new BorderLayout());
+        preview.setBackground(UITheme.BG_CARD);
+        JLabel previewTitle = UITheme.createLabel("Xem thử ngoại tuyến (không lưu)");
+        previewTitle.setHorizontalAlignment(SwingConstants.CENTER);
+        preview.add(previewTitle, BorderLayout.NORTH);
+        preview.add(demoPanel, BorderLayout.CENTER);
+        card.add(preview, BorderLayout.SOUTH);
 
         root.add(card);
         setContentPane(root);
@@ -140,7 +171,41 @@ public class LoginFrame extends JFrame {
         getRootPane().setDefaultButton(btnLogin);
     }
 
+    private boolean validateAddress(String host) {
+        lblError.setForeground(UITheme.DANGER);
+        lblError.setText(" ");
+        if (loginController.validAddress(host)) return true;
+        lblError.setText("Nhập IP hợp lệ, ví dụ 192.168.1.10.");
+        txtHost.requestFocusInWindow();
+        return false;
+    }
+
+    private void setBusy(boolean busy) {
+        txtHost.setEnabled(!busy);
+        btnCheck.setEnabled(!busy);
+        btnLogin.setEnabled(!busy);
+    }
+
+    private void checkConnection() {
+        String host = txtHost.getText().trim();
+        if (!validateAddress(host)) return;
+        setBusy(true);
+        AsyncTask.run(this, () -> {
+            loginController.checkConnection(host);
+            return null;
+        }, done -> {
+            setBusy(false);
+            DialogUtil.showInfo(this, "Máy chủ " + host + " đã phản hồi. Bạn có thể đăng nhập.");
+            txtUsername.requestFocusInWindow();
+        }, error -> {
+            setBusy(false);
+            DialogUtil.showError(this, error.getMessage());
+        });
+    }
+
     private void handleLogin() {
+        String host = txtHost.getText().trim();
+        if (!validateAddress(host)) return;
         String username = txtUsername.getText();
         String password = new String(txtPassword.getPassword());
 
@@ -151,25 +216,25 @@ public class LoginFrame extends JFrame {
         }
 
         lblError.setText(" ");
-        btnLogin.setEnabled(false);
-        btnLogin.setText("Dang dang nhap...");
+        setBusy(true);
+        btnLogin.setText("Đang đăng nhập...");
 
         AsyncTask.run(
                 this,
-                () -> loginController.login(username, password),
-                role -> {
-                    btnLogin.setEnabled(true);
-                    btnLogin.setText("Dang nhap");
-                    openDashboardByRole(role);
+                () -> {
+                    socketClient.setServerHost(host);
+                    return loginController.login(username, password);
                 },
+                this::openDashboardByRole,
                 error -> {
-                    btnLogin.setEnabled(true);
-                    btnLogin.setText("Dang nhap");
-                    lblError.setText(error.getMessage());
+                    setBusy(false);
+                    btnLogin.setText("Đăng nhập");
+                    DialogUtil.showError(this, error.getMessage());
                 });
     }
 
     private void openDemo(String role) {
+        if (!btnLogin.isEnabled()) return;
         if ("ADMIN".equals(role)) {
             SessionManager.getInstance().setSession("DEMO_TOKEN", 1L, "admin_demo", "ADMIN", null);
         } else {

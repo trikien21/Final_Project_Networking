@@ -32,7 +32,7 @@ import client.ui.common.UITheme;
 
 public class UserPanel extends JPanel {
     private static final String[] COLUMNS = {
-        "User ID", "Ten dang nhap", "Vai tro", "Tenant ID", "Trang thai", "Ngay tao"
+        "ID tài khoản", "Tên đăng nhập", "Vai trò", "ID người thuê", "Trạng thái", "Ngày tạo"
     };
 
     private final UserController controller;
@@ -52,7 +52,7 @@ public class UserPanel extends JPanel {
     public UserPanel(SocketClient socketClient) {
         this.controller = new UserController(socketClient);
         initUI();
-        loadUsers();
+        AsyncTask.onShow(this, this::loadUsers);
     }
 
     private void initUI() {
@@ -72,20 +72,19 @@ public class UserPanel extends JPanel {
                 BorderFactory.createEmptyBorder(12, 16, 12, 16)
         ));
 
-        bar.add(UITheme.createLabel("Tim username:"));
+        bar.add(UITheme.createLabel("Tên đăng nhập"));
         txtSearch = UITheme.createTextField(16);
         bar.add(txtSearch);
 
-        bar.add(UITheme.createLabel("Vai tro:"));
-        cboFilterRole = new JComboBox<>(new String[]{"TAT CA", "ADMIN", "TENANT"});
-        cboFilterRole.setFont(UITheme.FONT_BODY);
+        bar.add(UITheme.createLabel("Vai trò"));
+        cboFilterRole = UITheme.comboBox(new String[]{"TAT CA", "ADMIN", "TENANT"});
         bar.add(cboFilterRole);
 
-        JButton btnSearch = UITheme.createPrimaryButton("Tim kiem");
+        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
         btnSearch.addActionListener(e -> searchUsers());
         bar.add(btnSearch);
 
-        JButton btnReload = UITheme.createSecondaryButton("Tai lai");
+        JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> {
             txtSearch.setText("");
             cboFilterRole.setSelectedIndex(0);
@@ -132,7 +131,7 @@ public class UserPanel extends JPanel {
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)
         ));
 
-        JLabel lblTitle = new JLabel("Quan ly tai khoan");
+        JLabel lblTitle = new JLabel("Quản lý tài khoản");
         lblTitle.setFont(UITheme.FONT_SUBTITLE);
         lblTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblTitle, BorderLayout.NORTH);
@@ -146,20 +145,18 @@ public class UserPanel extends JPanel {
 
         txtUsername = UITheme.createTextField(15);
         txtPassword = UITheme.createPasswordField(15);
-        cboRole = new JComboBox<>(new String[]{"TENANT", "ADMIN"});
-        cboRole.setFont(UITheme.FONT_BODY);
+        cboRole = UITheme.comboBox(new String[]{"TENANT", "ADMIN"});
         cboRole.addActionListener(e -> syncTenantFieldState());
 
         txtTenantId = UITheme.createTextField(15);
-        cboStatus = new JComboBox<>(new String[]{"ACTIVE", "LOCKED", "INACTIVE"});
-        cboStatus.setFont(UITheme.FONT_BODY);
+        cboStatus = UITheme.comboBox(new String[]{"ACTIVE", "LOCKED", "INACTIVE"});
 
         int r = 0;
-        r = addField(form, gbc, r, "Ten dang nhap (*)", txtUsername);
-        r = addField(form, gbc, r, "Mat khau (khi tao moi) (*)", txtPassword);
-        r = addField(form, gbc, r, "Vai tro", cboRole);
-        r = addField(form, gbc, r, "Tenant ID (chi danh cho TENANT)", txtTenantId);
-        addField(form, gbc, r, "Trang thai", cboStatus);
+        r = addField(form, gbc, r, "Tên đăng nhập (*)", txtUsername);
+        r = addField(form, gbc, r, "Mật khẩu khi tạo mới (*)", txtPassword);
+        r = addField(form, gbc, r, "Vai trò", cboRole);
+        r = addField(form, gbc, r, "ID người thuê (nếu có)", txtTenantId);
+        addField(form, gbc, r, "Trạng thái", cboStatus);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setBackground(UITheme.BG_CARD);
@@ -169,16 +166,16 @@ public class UserPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnCreate = UITheme.createSuccessButton("Tao tai khoan");
+        JButton btnCreate = UITheme.createSuccessButton("Tạo tài khoản");
         btnCreate.addActionListener(e -> handleCreate());
 
-        JButton btnStatus = UITheme.createPrimaryButton("Doi trang thai");
+        JButton btnStatus = UITheme.createPrimaryButton("Đổi trạng thái");
         btnStatus.addActionListener(e -> handleUpdateStatus());
 
-        JButton btnReset = UITheme.createButton("Dat lai MK", UITheme.WARNING);
+        JButton btnReset = UITheme.createButton("Đặt lại mật khẩu", UITheme.WARNING);
         btnReset.addActionListener(e -> handleResetPassword());
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
         actions.add(btnCreate);
@@ -259,7 +256,7 @@ public class UserPanel extends JPanel {
 
     private void handleUpdateStatus() {
         if (selectedUserId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot tai khoan trong bang.");
+            DialogUtil.showWarning(this, "Chọn một tài khoản trong bảng.");
             return;
         }
         Long id = selectedUserId;
@@ -272,13 +269,15 @@ public class UserPanel extends JPanel {
 
     private void handleResetPassword() {
         if (selectedUserId == null) {
-            DialogUtil.showWarning(this, "Vui long chon tai khoan can dat lai mat khau.");
+            DialogUtil.showWarning(this, "Chọn tài khoản cần đặt lại mật khẩu.");
             return;
         }
-        String newPwd = JOptionPane.showInputDialog(this, "Nhap mat khau moi (toi thieu 6 ky tu):");
-        if (newPwd == null) {
-            return;
-        }
+        JPasswordField password = UITheme.createPasswordField(18);
+        Object[] fields = {"Nhập mật khẩu mới (ít nhất 6 ký tự)", password};
+        int choice = JOptionPane.showConfirmDialog(this, fields, "Đặt lại mật khẩu",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) return;
+        String newPwd = new String(password.getPassword());
         Long id = selectedUserId;
         AsyncTask.run(this, () -> controller.resetPassword(id, newPwd),
                 msg -> DialogUtil.showInfo(this, msg),

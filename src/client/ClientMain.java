@@ -16,6 +16,9 @@ public class ClientMain {
 
         SwingUtilities.invokeLater(() -> {
             LoginFrame loginFrame = new LoginFrame(socketClient);
+            if (args.length > 0 && "--lan".equals(args[0])) {
+                loginFrame.promptForServer();
+            }
             loginFrame.setVisible(true);
         });
     }

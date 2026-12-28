@@ -31,7 +31,7 @@ import client.ui.common.UITheme;
 
 public class RoomPanel extends JPanel {
     private static final String[] COLUMNS = {
-            "ID", "Ma phong", "Tang", "Dien tich (m2)", "Gia thue", "Toi da", "Trang thai", "Mo ta"
+            "ID", "Mã phòng", "Tầng", "Diện tích (m²)", "Giá thuê", "Tối đa", "Trạng thái", "Mô tả"
     };
     private static final String[] STATUS_OPTIONS = {
             "AVAILABLE", "OCCUPIED", "MAINTENANCE", "INACTIVE"
@@ -56,7 +56,7 @@ public class RoomPanel extends JPanel {
     public RoomPanel(SocketClient socketClient) {
         this.controller = new RoomController(socketClient);
         initUI();
-        loadRooms();
+        AsyncTask.onShow(this, this::loadRooms);
     }
 
     private void initUI() {
@@ -78,22 +78,21 @@ public class RoomPanel extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.setBackground(UITheme.BG_CARD);
 
-        left.add(UITheme.createLabel("Tim kiem:"));
+        left.add(UITheme.createLabel("Tìm kiếm"));
         txtSearch = UITheme.createTextField(18);
         left.add(txtSearch);
 
-        left.add(UITheme.createLabel("Trang thai:"));
-        cboFilterStatus = new JComboBox<>(new String[] {
+        left.add(UITheme.createLabel("Trạng thái"));
+        cboFilterStatus = UITheme.comboBox(new String[] {
                 "TAT CA", "AVAILABLE", "OCCUPIED", "MAINTENANCE", "INACTIVE"
         });
-        cboFilterStatus.setFont(UITheme.FONT_BODY);
         left.add(cboFilterStatus);
 
-        JButton btnSearch = UITheme.createPrimaryButton("Tim kiem");
+        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
         btnSearch.addActionListener(e -> searchRooms());
         left.add(btnSearch);
 
-        JButton btnRefresh = UITheme.createSecondaryButton("Tai lai");
+        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cboFilterStatus.setSelectedIndex(0);
@@ -132,7 +131,7 @@ public class RoomPanel extends JPanel {
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
-        JLabel lblFormTitle = new JLabel("Thong tin phong tro");
+        JLabel lblFormTitle = new JLabel("Thông tin phòng trọ");
         lblFormTitle.setFont(UITheme.FONT_SUBTITLE);
         lblFormTitle.setForeground(UITheme.TEXT_PRIMARY);
         card.add(lblFormTitle, BorderLayout.NORTH);
@@ -150,8 +149,7 @@ public class RoomPanel extends JPanel {
         txtBaseRent = UITheme.createTextField(15);
         txtMaxOccupants = UITheme.createTextField(15);
         txtMaxOccupants.setText("2");
-        cboStatus = new JComboBox<>(STATUS_OPTIONS);
-        cboStatus.setFont(UITheme.FONT_BODY);
+        cboStatus = UITheme.comboBox(STATUS_OPTIONS);
 
         txtDescription = new JTextArea(3, 15);
         txtDescription.setFont(UITheme.FONT_BODY);
@@ -161,13 +159,13 @@ public class RoomPanel extends JPanel {
         descScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
         int row = 0;
-        row = addField(form, gbc, row, "Ma phong (*)", txtRoomCode);
-        row = addField(form, gbc, row, "Tang", txtFloor);
-        row = addField(form, gbc, row, "Dien tich (m2)", txtArea);
-        row = addField(form, gbc, row, "Gia thue co ban (*)", txtBaseRent);
-        row = addField(form, gbc, row, "So nguoi toi da (*)", txtMaxOccupants);
-        row = addField(form, gbc, row, "Trang thai", cboStatus);
-        addField(form, gbc, row, "Mo ta", descScroll);
+        row = addField(form, gbc, row, "Mã phòng (*)", txtRoomCode);
+        row = addField(form, gbc, row, "Tầng", txtFloor);
+        row = addField(form, gbc, row, "Diện tích (m²)", txtArea);
+        row = addField(form, gbc, row, "Giá thuê cơ bản (*)", txtBaseRent);
+        row = addField(form, gbc, row, "Số người tối đa (*)", txtMaxOccupants);
+        row = addField(form, gbc, row, "Trạng thái", cboStatus);
+        addField(form, gbc, row, "Mô tả", descScroll);
 
         JPanel formWrapper = new JPanel(new BorderLayout());
         formWrapper.setBackground(UITheme.BG_CARD);
@@ -178,16 +176,16 @@ public class RoomPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
         actions.setBackground(UITheme.BG_CARD);
 
-        JButton btnAdd = UITheme.createSuccessButton("Them moi");
+        JButton btnAdd = UITheme.createSuccessButton("Thêm mới");
         btnAdd.addActionListener(e -> handleAdd());
 
-        JButton btnUpdate = UITheme.createPrimaryButton("Cap nhat");
+        JButton btnUpdate = UITheme.createPrimaryButton("Cập nhật");
         btnUpdate.addActionListener(e -> handleUpdate());
 
-        JButton btnDelete = UITheme.createDangerButton("Xoa");
+        JButton btnDelete = UITheme.createDangerButton("Xóa");
         btnDelete.addActionListener(e -> handleDelete());
 
-        JButton btnClear = UITheme.createSecondaryButton("Lam moi");
+        JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
         actions.add(btnAdd);
@@ -296,7 +294,7 @@ public class RoomPanel extends JPanel {
 
     private void handleUpdate() {
         if (selectedRoomId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot phong trong bang de cap nhat.");
+            DialogUtil.showWarning(this, "Chọn phòng cần cập nhật.");
             return;
         }
         String err = controller.validate(
@@ -321,10 +319,10 @@ public class RoomPanel extends JPanel {
 
     private void handleDelete() {
         if (selectedRoomId == null) {
-            DialogUtil.showWarning(this, "Vui long chon mot phong trong bang de xoa.");
+            DialogUtil.showWarning(this, "Chọn phòng cần xóa.");
             return;
         }
-        if (!DialogUtil.confirm(this, "Ban co chac muon xoa phong " + txtRoomCode.getText() + " khong?")) {
+        if (!DialogUtil.confirm(this, "Bạn muốn xóa phòng " + txtRoomCode.getText() + " không?")) {
             return;
         }
         Long id = selectedRoomId;

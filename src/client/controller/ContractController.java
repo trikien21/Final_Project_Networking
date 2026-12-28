@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,13 +27,13 @@ public class ContractController {
 
     private void initDemoData() {
         demoContracts.add(createDemoContract(
-                "HD-2026-001", 1L, "P101", 101L, "Nguyen Van An",
+                "HD-2026-001", 1L, "P101", 101L, "Nguyễn Văn An",
                 "2026-01-01", "2026-12-31", "3000000", "3000000", 5, "ACTIVE",
-                "Thanh toan tien phong truoc ngay 5 hang thang."));
+                "Thanh toán tiền phòng trước ngày 5 hằng tháng."));
         demoContracts.add(createDemoContract(
-                "HD-2026-002", 2L, "P102", 102L, "Tran Thi Binh",
+                "HD-2026-002", 2L, "P102", 102L, "Trần Thị Bình",
                 "2026-06-01", "2027-05-31", "2700000", "2700000", 5, "DRAFT",
-                "Hop dong nhap cho xac nhan."));
+                "Hợp đồng nháp chờ xác nhận."));
     }
 
     private Map<String, Object> createDemoContract(
@@ -64,23 +66,23 @@ public class ContractController {
             String startDateStr, String endDateStr,
             String monthlyRentStr, String depositStr, String dueDayStr) {
         if (contractCode == null || contractCode.trim().isEmpty()) {
-            return "Vui long nhap ma hop dong (vi du: HD-2026-003).";
+            return "Nhập mã hợp đồng, ví dụ HD-2026-003.";
         }
         try {
             long roomId = Long.parseLong(roomIdStr.trim());
             if (roomId <= 0) {
-                return "Ma ID phong phai la so nguyen duong.";
+                return "ID phòng phải là số nguyên dương.";
             }
         } catch (Exception e) {
-            return "Ma ID phong khong hop le.";
+            return "ID phòng không hợp lệ.";
         }
         try {
             long tenantId = Long.parseLong(tenantIdStr.trim());
             if (tenantId <= 0) {
-                return "Ma ID nguoi thue phai la so nguyen duong.";
+                return "ID người thuê phải là số nguyên dương.";
             }
         } catch (Exception e) {
-            return "Ma ID nguoi thue khong hop le.";
+            return "ID người thuê không hợp lệ.";
         }
 
         LocalDate startDate;
@@ -88,40 +90,40 @@ public class ContractController {
         try {
             startDate = LocalDate.parse(startDateStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay bat dau phai dung dinh dang yyyy-MM-dd.";
+            return "Ngày bắt đầu phải có dạng yyyy-MM-dd.";
         }
         try {
             endDate = LocalDate.parse(endDateStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay ket thuc phai dung dinh dang yyyy-MM-dd.";
+            return "Ngày kết thúc phải có dạng yyyy-MM-dd.";
         }
         if (endDate.isBefore(startDate)) {
-            return "Ngay ket thuc khong duoc truoc ngay bat dau (DB-02).";
+            return "Ngày kết thúc không được trước ngày bắt đầu.";
         }
 
         try {
             BigDecimal rent = new BigDecimal(monthlyRentStr.trim());
             if (rent.compareTo(BigDecimal.ZERO) < 0) {
-                return "Gia thue hang thang khong duoc am.";
+                return "Tiền thuê hằng tháng không được âm.";
             }
         } catch (Exception e) {
-            return "Gia thue hang thang khong hop le.";
+            return "Tiền thuê hằng tháng không hợp lệ.";
         }
         try {
             BigDecimal deposit = new BigDecimal(depositStr.trim());
             if (deposit.compareTo(BigDecimal.ZERO) < 0) {
-                return "Tien dat coc khong duoc am.";
+                return "Tiền đặt cọc không được âm.";
             }
         } catch (Exception e) {
-            return "Tien dat coc khong hop le.";
+            return "Tiền đặt cọc không hợp lệ.";
         }
         try {
             int dueDay = Integer.parseInt(dueDayStr.trim());
             if (dueDay < 1 || dueDay > 28) {
-                return "Ngay den han hang thang phai tu 1 den 28.";
+                return "Ngày thanh toán phải từ 1 đến 28.";
             }
         } catch (Exception e) {
-            return "Ngay den han phai la so nguyen tu 1 den 28.";
+            return "Nhập ngày thanh toán là số nguyên từ 1 đến 28.";
         }
         return null;
     }
@@ -132,7 +134,7 @@ public class ContractController {
             return new ArrayList<>(demoContracts);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_CONTRACTS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -163,7 +165,7 @@ public class ContractController {
             String newCode = String.valueOf(data.get("contractCode"));
             for (Map<String, Object> c : demoContracts) {
                 if (newCode.equalsIgnoreCase(String.valueOf(c.get("contractCode")))) {
-                    throw new IOException("Ma hop dong " + newCode + " da ton tai.");
+                    throw new IOException("Mã hợp đồng " + newCode + " đã tồn tại.");
                 }
             }
             if ("ACTIVE".equals(data.get("status"))) {
@@ -172,14 +174,14 @@ public class ContractController {
             }
             Map<String, Object> copy = new LinkedHashMap<>(data);
             copy.put("contractId", demoNextId++);
-            copy.put("roomCode", "P#" + copy.get("roomId"));
-            copy.put("tenantName", "Tenant#" + copy.get("tenantId"));
+            copy.put("roomCode", "Phòng số " + copy.get("roomId"));
+            copy.put("tenantName", "Người thuê số " + copy.get("tenantId"));
             demoContracts.add(copy);
-            return "Tao hop dong thanh cong (Demo).";
+            return "Đã tạo hợp đồng (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("CREATE_CONTRACT", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Tao hop dong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã tạo hợp đồng.";
     }
 
     public String updateContract(Long contractId, Map<String, Object> data) throws IOException {
@@ -192,16 +194,16 @@ public class ContractController {
                 if (contractId.equals(toLong(c.get("contractId")))) {
                     c.putAll(data);
                     c.put("contractId", contractId);
-                    return "Cap nhat hop dong thanh cong (Demo).";
+                    return "Đã cập nhật hợp đồng (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay hop dong.");
+            throw new IOException("Không tìm thấy hợp đồng.");
         }
         Map<String, Object> payload = new LinkedHashMap<>(data);
         payload.put("contractId", contractId);
         Map<String, Object> res = socketClient.sendRequest("UPDATE_CONTRACT", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat hop dong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật hợp đồng.";
     }
 
     public String changeStatus(Long contractId, String action, String targetStatus) throws IOException {
@@ -213,16 +215,16 @@ public class ContractController {
                                 String.valueOf(c.get("startDate")), String.valueOf(c.get("endDate")));
                     }
                     c.put("status", targetStatus);
-                    return "Da chuyen hop dong sang trang thai " + targetStatus + " (Demo).";
+                    return "Trạng thái hợp đồng mới: " + Vietnamese.label(targetStatus) + " (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay hop dong.");
+            throw new IOException("Không tìm thấy hợp đồng.");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
         Map<String, Object> res = socketClient.sendRequest(action, getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat trang thai hop dong thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật trạng thái hợp đồng.";
     }
 
     private void checkDemoOverlap(Long ignoreContractId, Long roomId, String startStr, String endStr)
@@ -240,7 +242,7 @@ public class ContractController {
                 LocalDate existStart = LocalDate.parse(String.valueOf(c.get("startDate")));
                 LocalDate existEnd = LocalDate.parse(String.valueOf(c.get("endDate")));
                 if (!end.isBefore(existStart) && !start.isAfter(existEnd)) {
-                    throw new IOException("Phong nay da co hop dong ACTIVE trung khoang thoi gian (DB-03).");
+                    throw new IOException("Phòng đã có hợp đồng hiệu lực trong khoảng thời gian này.");
                 }
             }
         }
@@ -248,16 +250,6 @@ public class ContractController {
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

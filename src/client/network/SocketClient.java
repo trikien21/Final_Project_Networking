@@ -23,6 +23,7 @@ import common.protocol.ProtocolConstants;
 public class SocketClient {
     private final ClientConfig config;
     private final ObjectMapper mapper;
+    private volatile String serverHost;
 
     private Socket socket;
     private BufferedReader in;
@@ -30,7 +31,20 @@ public class SocketClient {
 
     public SocketClient(ClientConfig config) {
         this.config = config;
+        this.serverHost = config.getServerHost();
         this.mapper = JsonUtil.getMapper();
+    }
+
+    public String getServerHost() {
+        return serverHost;
+    }
+
+    // Đổi máy chủ trước khi đăng nhập, không ghi đè client.properties.
+    public synchronized void setServerHost(String host) {
+        if (!serverHost.equals(host)) {
+            close();
+            serverHost = host;
+        }
     }
 
     public ObjectMapper getMapper() {
@@ -50,7 +64,7 @@ public class SocketClient {
         try {
             socket = new Socket();
             socket.connect(
-                    new InetSocketAddress(config.getServerHost(), config.getServerPort()),
+                    new InetSocketAddress(serverHost, config.getServerPort()),
                     config.getConnectTimeoutMs());
             socket.setSoTimeout(config.getReadTimeoutMs());
 
@@ -60,15 +74,15 @@ public class SocketClient {
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         } catch (UnknownHostException e) {
             close();
-            throw new IOException("Kh the tim thay dia chi Server: " + config.getServerHost(), e);
+            throw new IOException("Không tìm thấy địa chỉ máy chủ: " + serverHost, e);
         } catch (SocketTimeoutException e) {
             close();
-            throw new IOException("Het thoi gian cho ket noi den Server (" + config.getServerHost()
+            throw new IOException("Hết thời gian chờ kết nối đến máy chủ (" + serverHost
                     + ":" + config.getServerPort() + ")", e);
         } catch (IOException e) {
             close();
-            throw new IOException("Khong the ket noi den Server (" + config.getServerHost()
-                    + ":" + config.getServerPort() + "):" + e.getMessage(), e);
+            throw new IOException("Không thể kết nối đến " + serverHost + ":" + config.getServerPort()
+                    + ".\nKiểm tra IP, Wi-Fi và cửa sổ máy chủ.", e);
         }
     }
 
@@ -109,15 +123,15 @@ public class SocketClient {
             String responseLine = in.readLine();
             if (responseLine == null) {
                 close();
-                throw new IOException("Server da dong ket noi.");
+                throw new IOException("Máy chủ đã đóng kết nối.");
             }
             return responseLine;
         } catch (SocketTimeoutException e) {
             close();
-            throw new IOException("Server phan hoi qua thoi gian quy dinh.", e);
+            throw new IOException("Máy chủ phản hồi quá chậm. Vui lòng thử lại.", e);
         } catch (IOException e) {
             close();
-            throw new IOException("Loi truyen nhan du lieu voi Server: " + e.getMessage(), e);
+            throw new IOException("Mất kết nối với máy chủ. Vui lòng kết nối lại.", e);
         }
     }
 
@@ -136,5 +150,3 @@ public class SocketClient {
         return mapper.readValue(responseJson, new TypeReference<Map<String, Object>>() {});
     }
 }
-
-        

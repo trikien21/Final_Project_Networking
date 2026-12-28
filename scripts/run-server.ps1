@@ -1,5 +1,6 @@
 param(
-    [string]$ConfigPath = "config/server.properties"
+    [string]$ConfigPath = "config/server.properties",
+    [string]$BindAddress
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,4 +41,7 @@ if (-not (Test-Path (Join-Path $projectRoot "bin\server\ServerMain.class"))) {
 
 $java = Find-Java
 Write-Host "Starting Server using: $java"
-& $java -cp "bin;lib/*" server.ServerMain $ConfigPath
+$options = @()
+if ($BindAddress) { $options += "-Dserver.host=$BindAddress" }
+& $java @options -cp "bin;lib/*" server.ServerMain $ConfigPath
+if ($LASTEXITCODE -ne 0) { throw "Server da dung. Kiem tra loi o tren." }

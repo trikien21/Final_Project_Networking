@@ -39,7 +39,9 @@ if (Test-Path $binDir) {
 }
 New-Item -ItemType Directory -Path $binDir | Out-Null
 
-$sources = Get-ChildItem -Path (Join-Path $projectRoot "src") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName }
+# Duong dan tuong doi de thu muc giai nen co the chua ten tieng Viet.
+$sources = Get-ChildItem -Path (Join-Path $projectRoot "src") -Recurse -Filter "*.java" |
+    ForEach-Object { $_.FullName.Substring($projectRoot.Length + 1) }
 Write-Host "Compiling $($sources.Count) Java files..."
 
 $argFile = Join-Path $binDir "sources.txt"

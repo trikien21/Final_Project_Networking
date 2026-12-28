@@ -84,7 +84,9 @@ public class InvoiceService {
         if (status != InvoiceStatus.DRAFT && status != InvoiceStatus.ISSUED) {
             throw ServerException.validation("Trang thai khi lap hoa don chi duoc la DRAFT hoac ISSUED.");
         }
-        if (status == InvoiceStatus.ISSUED && issuedDate == null) {
+        if (status == InvoiceStatus.DRAFT) {
+            issuedDate = null;
+        } else if (issuedDate == null) {
             issuedDate = LocalDate.now();
         }
         if (issuedDate != null && dueDate.isBefore(issuedDate)) {
@@ -135,7 +137,7 @@ public class InvoiceService {
         BigDecimal finalTotalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
 
         return db.executeInTransaction(conn -> {
-            if (contractDao.findById(conn, contractId) == null) {
+            if (contractDao.findById(conn, contractId, true) == null) {
                 throw ServerException.validation("Hop dong ID = " + contractId + " khong ton tai.");
             }
             if (invoiceDao.existsByInvoiceCode(conn, invoiceCode)) {
@@ -182,13 +184,15 @@ public class InvoiceService {
                 throw ServerException.validation(
                         "Chi co the phat hanh hoa don o trang thai DRAFT (hien tai: " + inv.getStatus() + ").");
             }
-            LocalDate issuedDate = inv.getIssuedDate() != null ? inv.getIssuedDate() : LocalDate.now();
-            if (inv.getDueDate().isBefore(issuedDate)) {
-                issuedDate = inv.getDueDate();
+            LocalDate issuedDate = LocalDate.now();
+            LocalDate dueDate = PayloadUtil.getLocalDate(map, "dueDate");
+            if (dueDate == null) dueDate = inv.getDueDate();
+            if (dueDate.isBefore(issuedDate)) {
+                throw ServerException.validation("Hạn thanh toán đã qua. Hãy sửa hạn trước khi phát hành.");
             }
-            invoiceDao.updateStatusAndIssuedDate(conn, invoiceId, InvoiceStatus.ISSUED, issuedDate);
+            invoiceDao.issue(conn, invoiceId, issuedDate, dueDate);
             notifyInvoiceIssued(conn, invoiceId, inv.getContractId(),
-                    inv.getInvoiceCode(), inv.getBillingMonth(), inv.getDueDate());
+                    inv.getInvoiceCode(), inv.getBillingMonth(), dueDate);
             return invoiceDao.findById(conn, invoiceId);
         });
     }

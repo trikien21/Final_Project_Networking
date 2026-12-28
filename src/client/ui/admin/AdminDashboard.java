@@ -20,6 +20,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 import client.controller.LoginController;
+import client.ui.common.AsyncTask;
 import client.network.SessionManager;
 import client.network.SocketClient;
 import client.ui.common.DialogUtil;
@@ -43,7 +44,7 @@ public class AdminDashboard extends JFrame {
     }
 
     private void initUI() {
-        setTitle("Rental Management System - Quan tri vien");
+        setTitle("Quản lý nhà trọ - Quản trị viên");
         setSize(1200, 740);
         setMinimumSize(new Dimension(1024, 640));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -61,7 +62,7 @@ public class AdminDashboard extends JFrame {
         contentPanel.setBackground(UITheme.BG_LIGHT);
         contentPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        // Dang ky cac man hinh (se thay bang Panel that o Chang 4 - 7)
+        // Mỗi màn hình tải dữ liệu khi được mở.
         contentPanel.add(new DashboardPanel(socketClient), "DASHBOARD");
         contentPanel.add(new RoomPanel(socketClient), "ROOMS");
         contentPanel.add(new TenantPanel(socketClient), "TENANTS");
@@ -75,7 +76,7 @@ public class AdminDashboard extends JFrame {
         mainArea.add(contentPanel, BorderLayout.CENTER);
         add(mainArea, BorderLayout.CENTER);
 
-        switchSection("DASHBOARD", "Tong quan & Thong ke");
+        switchSection("DASHBOARD", "Tổng quan và thống kê");
     }
 
     private JPanel createSidebar() {
@@ -88,11 +89,11 @@ public class AdminDashboard extends JFrame {
         brandPanel.setBackground(UITheme.SIDEBAR_BG);
         brandPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel lblBrand = new JLabel("RENTAL SYSTEM");
+        JLabel lblBrand = new JLabel("NHÀ TRỌ");
         lblBrand.setFont(UITheme.FONT_SUBTITLE);
         lblBrand.setForeground(Color.WHITE);
 
-        JLabel lblRole = new JLabel("Bang dieu khien Admin");
+        JLabel lblRole = new JLabel("Quản trị viên");
         lblRole.setFont(UITheme.FONT_BODY);
         lblRole.setForeground(new Color(148, 163, 184));
 
@@ -105,15 +106,15 @@ public class AdminDashboard extends JFrame {
         menuPanel.setBackground(UITheme.SIDEBAR_BG);
         menuPanel.setBorder(BorderFactory.createEmptyBorder(4, 10, 10, 10));
 
-        addMenuItem(menuPanel, "DASHBOARD", "Tong quan");
-        addMenuItem(menuPanel, "ROOMS", "Phong tro");
-        addMenuItem(menuPanel, "TENANTS", "Nguoi thue");
-        addMenuItem(menuPanel, "CONTRACTS", "Hop dong");
-        addMenuItem(menuPanel, "UTILITIES", "Dien nuoc");
-        addMenuItem(menuPanel, "INVOICES", "Hoa don");
-        addMenuItem(menuPanel, "PAYMENTS", "Thanh toan");
-        addMenuItem(menuPanel, "USERS", "Tai khoan");
-        addMenuItem(menuPanel, "NOTIFICATIONS", "Thong bao");
+        addMenuItem(menuPanel, "DASHBOARD", "Tổng quan");
+        addMenuItem(menuPanel, "ROOMS", "Phòng trọ");
+        addMenuItem(menuPanel, "TENANTS", "Người thuê");
+        addMenuItem(menuPanel, "CONTRACTS", "Hợp đồng");
+        addMenuItem(menuPanel, "UTILITIES", "Điện nước");
+        addMenuItem(menuPanel, "INVOICES", "Hóa đơn");
+        addMenuItem(menuPanel, "PAYMENTS", "Thanh toán");
+        addMenuItem(menuPanel, "USERS", "Tài khoản");
+        addMenuItem(menuPanel, "NOTIFICATIONS", "Thông báo");
 
         JPanel menuWrapper = new JPanel(new BorderLayout());
         menuWrapper.setBackground(UITheme.SIDEBAR_BG);
@@ -125,7 +126,7 @@ public class AdminDashboard extends JFrame {
         footerPanel.setBackground(UITheme.SIDEBAR_BG);
         footerPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 16, 16));
 
-        JButton btnLogout = UITheme.createDangerButton("Dang xuat");
+        JButton btnLogout = UITheme.createDangerButton("Đăng xuất");
         btnLogout.addActionListener(e -> handleLogout());
         footerPanel.add(btnLogout, BorderLayout.CENTER);
         sidebar.add(footerPanel, BorderLayout.SOUTH);
@@ -174,14 +175,14 @@ public class AdminDashboard extends JFrame {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UITheme.BORDER),
                 BorderFactory.createEmptyBorder(0, 20, 0, 20)));
 
-        lblPageTitle = UITheme.createTitleLabel("Tong quan");
+        lblPageTitle = UITheme.createTitleLabel("Tổng quan");
         header.add(lblPageTitle, BorderLayout.WEST);
 
         JPanel userBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 16));
         userBox.setBackground(UITheme.BG_CARD);
 
         String username = SessionManager.getInstance().getUsername();
-        JLabel lblUser = new JLabel("Tai khoan: " + (username != null ? username : "Admin") + " (ADMIN)");
+        JLabel lblUser = new JLabel("Tài khoản: " + (username != null ? username : "Quản trị viên") + " (Quản trị viên)");
         lblUser.setFont(UITheme.FONT_BOLD);
         lblUser.setForeground(UITheme.TEXT_MUTED);
         userBox.add(lblUser);
@@ -212,7 +213,7 @@ public class AdminDashboard extends JFrame {
         panel.setBackground(UITheme.BG_CARD);
         panel.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
 
-        JLabel label = new JLabel(text + " - Dang cho xay dung o chang tiep theo");
+        JLabel label = new JLabel(text + " - Đang xây dựng");
         label.setFont(UITheme.FONT_SUBTITLE);
         label.setForeground(UITheme.TEXT_MUTED);
         panel.add(label);
@@ -220,10 +221,15 @@ public class AdminDashboard extends JFrame {
     }
 
     private void handleLogout() {
-        if (DialogUtil.confirm(this, "Ban co chac chan muon dang xuat khong?")) {
-            loginController.logout();
-            dispose();
-            new LoginFrame(socketClient).setVisible(true);
+        if (DialogUtil.confirm(this, "Bạn muốn đăng xuất?")) {
+            setEnabled(false);
+            AsyncTask.run(this, () -> {
+                loginController.logout();
+                return null;
+            }, done -> {
+                dispose();
+                new LoginFrame(socketClient).setVisible(true);
+            }, error -> setEnabled(true));
         }
     }
 }

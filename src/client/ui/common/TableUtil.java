@@ -1,5 +1,8 @@
 package client.ui.common;
 
+import client.Vietnamese;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.awt.Dimension;
 import javax.swing.JTable;
@@ -38,5 +41,31 @@ public final class TableUtil {
         header.setForeground(UITheme.TEXT_PRIMARY);
         header.setPreferredSize(new Dimension(header.getPreferredSize().width, 36));
         header.setReorderingAllowed(false);
+
+        // Không đổi tên người thuê, ghi chú hay mã do người dùng nhập.
+        DefaultTableCellRenderer labelRenderer = new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                super.setValue(Vietnamese.label(value));
+            }
+        };
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            TableColumn column = table.getColumnModel().getColumn(i);
+            String name = table.getColumnName(i);
+            int width = header.getFontMetrics(UITheme.FONT_BOLD).stringWidth(name) + 30;
+            switch (name) {
+                case "Trạng thái", "Vai trò", "Phương thức", "Khoản thu", "Loại", "Loại dịch vụ" -> {
+                    column.setCellRenderer(labelRenderer);
+                    width = name.equals("Loại") ? 165 : 140;
+                }
+                case "ID" -> width = 48;
+                case "Ghi chú", "Nội dung", "Mô tả", "Điều khoản", "Tiêu đề", "Diễn giải", "Email", "Địa chỉ" -> width = 220;
+                case "Ngày tạo", "Thời gian", "Gửi lúc", "Đã đọc lúc" -> width = 175;
+                case "Mã hóa đơn", "Mã giao dịch", "Mã hợp đồng", "Họ và tên", "Người thuê" -> width = 155;
+                default -> width = Math.max(width, 100);
+            }
+            column.setPreferredWidth(width);
+        }
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
     }
 }

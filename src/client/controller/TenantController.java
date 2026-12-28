@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -23,12 +25,12 @@ public class TenantController {
     }
 
     private void initDemoData() {
-        demoTenants.add(createDemoTenant("Nguyen Van An", "079200012345", "0909123456",
-                "an.nguyen@gmail.com", "2002-05-14", "Quan 1, TP.HCM", "ACTIVE"));
-        demoTenants.add(createDemoTenant("Tran Thi Binh", "079301067890", "0912345678",
-                "binh.tran@gmail.com", "2001-11-20", "Thu Duc, TP.HCM", "ACTIVE"));
-        demoTenants.add(createDemoTenant("Le Hoang Cuong", "079199054321", "0987654321",
-                "cuong.le@gmail.com", "1999-08-03", "Binh Thanh, TP.HCM", "INACTIVE"));
+        demoTenants.add(createDemoTenant("Nguyễn Văn An", "079200012345", "0909123456",
+                "an.nguyen@gmail.com", "2002-05-14", "Quận 1, TP.HCM", "ACTIVE"));
+        demoTenants.add(createDemoTenant("Trần Thị Bình", "079301067890", "0912345678",
+                "binh.tran@gmail.com", "2001-11-20", "Thủ Đức, TP.HCM", "ACTIVE"));
+        demoTenants.add(createDemoTenant("Lê Hoàng Cường", "079199054321", "0987654321",
+                "cuong.le@gmail.com", "1999-08-03", "Bình Thạnh, TP.HCM", "INACTIVE"));
     }
 
     private Map<String, Object> createDemoTenant(
@@ -52,19 +54,19 @@ public class TenantController {
 
     public String validate(String fullName, String phone, String email, String dobStr) {
         if (fullName == null || fullName.trim().isEmpty()) {
-            return "Vui long nhap ho ten nguoi thue.";
+            return "Nhập họ tên người thuê.";
         }
         if (phone == null || !phone.trim().matches("\\d{9,15}")) {
-            return "So dien thoai phai gom 9 den 15 chu so.";
+            return "Số điện thoại phải gồm 9 đến 15 chữ số.";
         }
         if (email != null && !email.trim().isEmpty() && !email.trim().contains("@")) {
-            return "Dia chi email khong hop le.";
+            return "Địa chỉ email không hợp lệ.";
         }
         if (dobStr != null && !dobStr.trim().isEmpty()) {
             try {
                 LocalDate.parse(dobStr.trim());
             } catch (DateTimeParseException e) {
-                return "Ngay sinh phai dung dinh dang yyyy-MM-dd (vi du: 2002-05-14).";
+                return "Ngày sinh phải có dạng yyyy-MM-dd, ví dụ 2002-05-14.";
             }
         }
         return null;
@@ -76,7 +78,7 @@ public class TenantController {
             return new ArrayList<>(demoTenants);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_TENANTS", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -107,7 +109,7 @@ public class TenantController {
         filter.put("keyword", kw);
         filter.put("status", st);
         Map<String, Object> res = socketClient.sendRequest("SEARCH_TENANTS", getToken(), filter);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -117,11 +119,11 @@ public class TenantController {
             Map<String, Object> copy = new LinkedHashMap<>(tenantData);
             copy.put("tenantId", demoNextId++);
             demoTenants.add(copy);
-            return "Them nguoi thue thanh cong (Demo).";
+            return "Đã thêm người thuê (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("ADD_TENANT", getToken(), tenantData);
-        checkSuccess(res);
-        return getMessage(res, "Them nguoi thue thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã thêm người thuê.";
     }
 
     public String updateTenant(Long tenantId, Map<String, Object> tenantData) throws IOException {
@@ -130,45 +132,35 @@ public class TenantController {
                 if (tenantId.equals(toLong(t.get("tenantId")))) {
                     t.putAll(tenantData);
                     t.put("tenantId", tenantId);
-                    return "Cap nhat nguoi thue thanh cong (Demo).";
+                    return "Đã cập nhật người thuê (xem thử).";
                 }
             }
-            throw new IOException("Khong tim thay nguoi thue can cap nhat.");
+            throw new IOException("Không tìm thấy người thuê cần cập nhật.");
         }
         Map<String, Object> payload = new LinkedHashMap<>(tenantData);
         payload.put("tenantId", tenantId);
         Map<String, Object> res = socketClient.sendRequest("UPDATE_TENANT", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat nguoi thue thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật người thuê.";
     }
 
     public String deleteTenant(Long tenantId) throws IOException {
         if (isDemoMode()) {
             boolean removed = demoTenants.removeIf(t -> tenantId.equals(toLong(t.get("tenantId"))));
             if (!removed) {
-                throw new IOException("Khong tim thay nguoi thue can xoa.");
+                throw new IOException("Không tìm thấy người thuê cần xóa.");
             }
-            return "Xoa nguoi thue thanh cong (Demo).";
+            return "Đã xóa người thuê (xem thử).";
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("tenantId", tenantId);
         Map<String, Object> res = socketClient.sendRequest("DELETE_TENANT", getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Xoa nguoi thue thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã xóa người thuê.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private Long toLong(Object val) {

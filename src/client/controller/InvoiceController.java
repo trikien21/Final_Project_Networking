@@ -1,5 +1,7 @@
 package client.controller;
 
+import client.Vietnamese;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,6 +14,10 @@ import java.util.Map;
 
 import client.network.SessionManager;
 import client.network.SocketClient;
+import common.model.Contract;
+import common.model.UtilityMeter;
+import common.model.UtilityReading;
+import common.protocol.JsonUtil;
 
 public class InvoiceController {
     private final SocketClient socketClient;
@@ -26,6 +32,45 @@ public class InvoiceController {
         initDemoDataOnce();
     }
 
+    // Lấy tiền phòng và từng đồng hồ của đúng hợp đồng, đúng kỳ.
+    public record Charges(List<Map<String, Object>> items, LocalDate dueDate) {}
+
+    public Charges loadCharges(long contractId, String month) throws IOException {
+        Map<String, Object> result = socketClient.sendRequest("GET_CONTRACT_BY_ID",
+                getToken(), Map.of("contractId", contractId));
+        Vietnamese.checkSuccess(result);
+        Contract contract = JsonUtil.convertValue(result.get("data"), Contract.class);
+        List<Map<String, Object>> items = new ArrayList<>();
+        items.add(makeDetail("RENT", "Tiền phòng " + month, "1", "tháng",
+                contract.getMonthlyRent().toPlainString()));
+
+        UtilityController utility = new UtilityController(socketClient);
+        List<UtilityMeter> meters = JsonUtil.convertList(utility.getAllMeters(), UtilityMeter.class);
+        List<UtilityReading> readings = JsonUtil.convertList(utility.getAllReadings(), UtilityReading.class);
+        for (UtilityReading reading : readings) {
+            if (reading.getContractId() != contractId || !month.equals(reading.getBillingMonth().toString())) {
+                continue;
+            }
+            if (reading.getConsumption().signum() == 0) continue;
+            for (UtilityMeter meter : meters) {
+                if (!meter.getMeterId().equals(reading.getMeterId())) continue;
+                if (!meter.getRoomId().equals(contract.getRoomId())) {
+                    throw new IOException("Đồng hồ không thuộc phòng trong hợp đồng.");
+                }
+                String type = meter.getUtilityType().name();
+                boolean electricity = "ELECTRICITY".equals(type);
+                Map<String, Object> item = makeDetail(type,
+                        (electricity ? "Điện " : "Nước ") + meter.getMeterNumber(),
+                        reading.getConsumption().toPlainString(), electricity ? "kWh" : "m³",
+                        reading.getUnitPrice().toPlainString());
+                item.put("readingId", reading.getReadingId());
+                items.add(item);
+            }
+        }
+        LocalDate dueDate = LocalDate.parse(month).plusMonths(1).withDayOfMonth(contract.getPaymentDueDay());
+        return new Charges(items, dueDate);
+    }
+
     private static synchronized void initDemoDataOnce() {
         if (demoInitialized) {
             return;
@@ -33,20 +78,20 @@ public class InvoiceController {
         demoInitialized = true;
 
         List<Map<String, Object>> d1 = new ArrayList<>();
-        d1.add(makeDetail("RENT", "Tien phong thang 11/2026", "1", "thang", "3000000"));
-        d1.add(makeDetail("ELECTRICITY", "Tien dien (85.5 kWh)", "85.5", "kWh", "3500"));
-        d1.add(makeDetail("WATER", "Tien nuoc (8 m3)", "8", "m3", "18000"));
-        d1.add(makeDetail("SERVICE", "Rac + Internet", "1", "thang", "150000"));
+        d1.add(makeDetail("RENT", "Tiền phòng tháng 11/2026", "1", "tháng", "3000000"));
+        d1.add(makeDetail("ELECTRICITY", "Tiền điện (85,5 kWh)", "85.5", "kWh", "3500"));
+        d1.add(makeDetail("WATER", "Tiền nước (8 m³)", "8", "m3", "18000"));
+        d1.add(makeDetail("SERVICE", "Rác và Internet", "1", "tháng", "150000"));
         DEMO_INVOICES.add(createDemoInvoice(
                 "INV-202611-001", 1L, "2026-11-01", "2026-12-01", "2026-12-05",
-                "ISSUED", "Hoa don ky thang 11", d1, new BigDecimal("1000000")));
+                "ISSUED", "Hóa đơn tháng 11", d1, new BigDecimal("1000000")));
 
         List<Map<String, Object>> d2 = new ArrayList<>();
-        d2.add(makeDetail("RENT", "Tien phong thang 12/2026", "1", "thang", "3000000"));
-        d2.add(makeDetail("SERVICE", "Rac + Internet", "1", "thang", "150000"));
+        d2.add(makeDetail("RENT", "Tiền phòng tháng 12/2026", "1", "tháng", "3000000"));
+        d2.add(makeDetail("SERVICE", "Rác và Internet", "1", "tháng", "150000"));
         DEMO_INVOICES.add(createDemoInvoice(
                 "INV-202612-001", 1L, "2026-12-01", "2026-12-28", "2027-01-05",
-                "DRAFT", "Hoa don nhap ky thang 12", d2, BigDecimal.ZERO));
+                "DRAFT", "Hóa đơn nháp tháng 12", d2, BigDecimal.ZERO));
     }
 
     public static Map<String, Object> makeDetail(
@@ -135,22 +180,22 @@ public class InvoiceController {
             String issuedDateStr, String dueDateStr,
             String rentStr, String elecStr, String waterStr, String serviceStr) {
         if (invoiceCode == null || invoiceCode.trim().isEmpty()) {
-            return "Vui long nhap ma hoa don (vi du: INV-202612-002).";
+            return "Nhập mã hóa đơn, ví dụ INV-202612-002.";
         }
         try {
             if (Long.parseLong(contractIdStr.trim()) <= 0) {
-                return "ID hop dong phai la so nguyen duong.";
+                return "ID hợp đồng phải là số nguyên dương.";
             }
         } catch (Exception e) {
-            return "ID hop dong khong hop le.";
+            return "ID hợp đồng không hợp lệ.";
         }
         try {
             LocalDate bm = LocalDate.parse(billingMonthStr.trim());
             if (bm.getDayOfMonth() != 1) {
-                return "Ky hoa don phai la ngay dau thang (yyyy-MM-01).";
+                return "Kỳ hóa đơn phải là ngày đầu tháng (yyyy-MM-01).";
             }
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ky hoa don phai dung dinh dang yyyy-MM-01.";
+            return "Kỳ hóa đơn phải có dạng yyyy-MM-01.";
         }
 
         LocalDate issuedDate = null;
@@ -158,17 +203,17 @@ public class InvoiceController {
             try {
                 issuedDate = LocalDate.parse(issuedDateStr.trim());
             } catch (DateTimeParseException e) {
-                return "Ngay phat hanh phai dung dinh dang yyyy-MM-dd.";
+                return "Ngày phát hành phải có dạng yyyy-MM-dd.";
             }
         }
         LocalDate dueDate;
         try {
             dueDate = LocalDate.parse(dueDateStr.trim());
         } catch (DateTimeParseException | NullPointerException e) {
-            return "Ngay den han phai dung dinh dang yyyy-MM-dd.";
+            return "Hạn thanh toán phải có dạng yyyy-MM-dd.";
         }
         if (issuedDate != null && dueDate.isBefore(issuedDate)) {
-            return "Ngay den han khong duoc truoc ngay phat hanh.";
+            return "Hạn thanh toán không được trước ngày phát hành.";
         }
 
         BigDecimal total = BigDecimal.ZERO;
@@ -178,16 +223,16 @@ public class InvoiceController {
                 try {
                     BigDecimal val = new BigDecimal(s.trim());
                     if (val.compareTo(BigDecimal.ZERO) < 0) {
-                        return "Cac khoan tien khong duoc am.";
+                        return "Các khoản tiền không được âm.";
                     }
                     total = total.add(val);
                 } catch (NumberFormatException e) {
-                    return "Cac khoan tien phai la so hop le.";
+                    return "Các khoản tiền phải là số hợp lệ.";
                 }
             }
         }
         if (total.compareTo(BigDecimal.ZERO) <= 0) {
-            return "Hoa don phai co it nhat mot khoan thu lon hon 0.";
+            return "Hóa đơn phải có ít nhất một khoản thu lớn hơn 0.";
         }
         return null;
     }
@@ -198,7 +243,7 @@ public class InvoiceController {
             return new ArrayList<>(DEMO_INVOICES);
         }
         Map<String, Object> res = socketClient.sendRequest("GET_ALL_INVOICES", getToken(), null);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
     }
@@ -236,7 +281,7 @@ public class InvoiceController {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("invoiceId", invoiceId);
         Map<String, Object> res = socketClient.sendRequest("GET_INVOICE_DETAIL", getToken(), payload);
-        checkSuccess(res);
+        Vietnamese.checkSuccess(res);
         Object data = res.get("data");
         if (data instanceof Map) {
             Object details = ((Map<String, Object>) data).get("details");
@@ -257,11 +302,11 @@ public class InvoiceController {
             String billingMonth = String.valueOf(data.get("billingMonth"));
             for (Map<String, Object> inv : DEMO_INVOICES) {
                 if (code.equalsIgnoreCase(String.valueOf(inv.get("invoiceCode")))) {
-                    throw new IOException("Ma hoa don " + code + " da ton tai.");
+                    throw new IOException("Mã hóa đơn " + code + " đã tồn tại.");
                 }
                 if (contractId.equals(String.valueOf(inv.get("contractId")))
                         && billingMonth.equals(String.valueOf(inv.get("billingMonth")))) {
-                    throw new IOException("Hop dong nay da co hoa don trong ky " + billingMonth + " (DB-06).");
+                    throw new IOException("Hợp đồng này đã có hóa đơn trong kỳ " + billingMonth + ".");
                 }
             }
             List<Map<String, Object>> details = (List<Map<String, Object>>) data.get("details");
@@ -277,47 +322,49 @@ public class InvoiceController {
                     BigDecimal.ZERO
             );
             DEMO_INVOICES.add(created);
-            return "Lap hoa don thanh cong! Tong tien: " + created.get("totalAmount") + " (Demo).";
+            return "Đã lập hóa đơn. Tổng tiền: " + created.get("totalAmount") + " (xem thử).";
         }
         Map<String, Object> res = socketClient.sendRequest("CREATE_INVOICE", getToken(), data);
-        checkSuccess(res);
-        return getMessage(res, "Lap hoa don thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã lưu nháp. Chọn hóa đơn trong bảng và bấm Phát hành khi đã kiểm tra xong.";
     }
 
-    public String changeInvoiceStatus(Long invoiceId, String action, String targetStatus) throws IOException {
+    public String changeInvoiceStatus(Long invoiceId, String action, String targetStatus, String dueDate) throws IOException {
+        if ("ISSUED".equals(targetStatus)) {
+            try {
+                if (LocalDate.parse(dueDate).isBefore(LocalDate.now())) {
+                    throw new IOException("Hạn thanh toán đã qua. Hãy sửa hạn trước khi phát hành.");
+                }
+            } catch (DateTimeParseException e) {
+                throw new IOException("Hạn thanh toán phải có dạng yyyy-MM-dd.");
+            }
+        }
         if (isDemoMode()) {
             Map<String, Object> inv = findDemoInvoiceById(invoiceId);
             if (inv == null) {
-                throw new IOException("Khong tim thay hoa don.");
+                throw new IOException("Không tìm thấy hóa đơn.");
             }
             if ("CANCELLED".equals(targetStatus) && toBigDecimal(inv.get("paidAmount")).compareTo(BigDecimal.ZERO) > 0) {
-                throw new IOException("Khong the huy hoa don da co giao dich thanh toan.");
+                throw new IOException("Không thể hủy hóa đơn đã có thanh toán.");
+            }
+            if ("ISSUED".equals(targetStatus)) {
+                if (!"DRAFT".equals(inv.get("status"))) throw new IOException("Chỉ có thể phát hành hóa đơn nháp.");
+                inv.put("issuedDate", LocalDate.now().toString());
+                inv.put("dueDate", dueDate);
             }
             inv.put("status", targetStatus);
-            if ("ISSUED".equals(targetStatus) && inv.get("issuedDate") == null) {
-                inv.put("issuedDate", LocalDate.now().toString());
-            }
-            return "Da chuyen hoa don sang trang thai " + targetStatus + " (Demo).";
+            return "Trạng thái hóa đơn mới: " + Vietnamese.label(targetStatus) + " (xem thử).";
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("invoiceId", invoiceId);
+        if ("ISSUED".equals(targetStatus)) payload.put("dueDate", dueDate);
         Map<String, Object> res = socketClient.sendRequest(action, getToken(), payload);
-        checkSuccess(res);
-        return getMessage(res, "Cap nhat trang thai hoa don thanh cong.");
+        Vietnamese.checkSuccess(res);
+        return "Đã cập nhật trạng thái hóa đơn.";
     }
 
     private String getToken() {
         return SessionManager.getInstance().getToken();
-    }
-
-    private void checkSuccess(Map<String, Object> res) throws IOException {
-        if (!Boolean.TRUE.equals(res.get("success"))) {
-            throw new IOException(getMessage(res, "Thao tac that bai."));
-        }
-    }
-
-    private String getMessage(Map<String, Object> res, String defaultMsg) {
-        return res.get("message") != null ? String.valueOf(res.get("message")) : defaultMsg;
     }
 
     private static Long toLong(Object val) {

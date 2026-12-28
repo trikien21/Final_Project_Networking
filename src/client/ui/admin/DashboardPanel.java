@@ -23,7 +23,7 @@ import client.ui.common.UITheme;
 
 public class DashboardPanel extends JPanel {
     private static final String[] OVERDUE_COLS = {
-        "Ma hoa don", "Nguoi thue", "So dien thoai", "Han thanh toan", "Tong tien", "Da thanh toan", "Con no"
+        "Mã hóa đơn", "Người thuê", "Điện thoại", "Hạn thanh toán", "Tổng tiền", "Đã thanh toán", "Còn nợ"
     };
 
     private final DashboardController controller;
@@ -38,7 +38,7 @@ public class DashboardPanel extends JPanel {
     public DashboardPanel(SocketClient socketClient) {
         this.controller = new DashboardController(socketClient);
         initUI();
-        loadDashboard();
+        AsyncTask.onShow(this, this::loadDashboard);
     }
 
     private void initUI() {
@@ -50,17 +50,17 @@ public class DashboardPanel extends JPanel {
         kpiStrip.setBackground(UITheme.BG_LIGHT);
 
         lblRoomsValue = new JLabel("0");
-        lblRoomsSub = new JLabel("Trong: 0 | Dang thue: 0");
-        kpiStrip.add(createKpiCard("Tong so phong", lblRoomsValue, lblRoomsSub, UITheme.PRIMARY));
+        lblRoomsSub = new JLabel("Trống: 0  •  Đã thuê: 0");
+        kpiStrip.add(createKpiCard("Tổng số phòng", lblRoomsValue, lblRoomsSub, UITheme.PRIMARY));
 
         lblContractsValue = new JLabel("0");
-        kpiStrip.add(createKpiCard("Hop dong dang thue", lblContractsValue, new JLabel("Trang thai ACTIVE"), UITheme.SIDEBAR_BG));
+        kpiStrip.add(createKpiCard("Hợp đồng", lblContractsValue, new JLabel("Đang có hiệu lực"), UITheme.SIDEBAR_BG));
 
-        lblRevenueValue = new JLabel("0 VND");
-        kpiStrip.add(createKpiCard("Doanh thu da thu", lblRevenueValue, new JLabel("Tong giao dich COMPLETED"), UITheme.SUCCESS));
+        lblRevenueValue = new JLabel("0 đ");
+        kpiStrip.add(createKpiCard("Doanh thu", lblRevenueValue, new JLabel("Các khoản đã thu"), UITheme.SUCCESS));
 
         lblOverdueValue = new JLabel("0");
-        kpiStrip.add(createKpiCard("Hoa don qua han", lblOverdueValue, new JLabel("Can nhac thanh toan"), UITheme.DANGER));
+        kpiStrip.add(createKpiCard("Hóa đơn quá hạn", lblOverdueValue, new JLabel("Cần nhắc thanh toán"), UITheme.DANGER));
 
         add(kpiStrip, BorderLayout.NORTH);
 
@@ -75,12 +75,12 @@ public class DashboardPanel extends JPanel {
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(UITheme.BG_CARD);
 
-        JLabel lblTitle = new JLabel("Danh sach hoa don qua han con no");
+        JLabel lblTitle = new JLabel("Hóa đơn quá hạn còn nợ");
         lblTitle.setFont(UITheme.FONT_SUBTITLE);
         lblTitle.setForeground(UITheme.TEXT_PRIMARY);
         header.add(lblTitle, BorderLayout.WEST);
 
-        JButton btnRefresh = UITheme.createPrimaryButton("Lam moi thong ke");
+        JButton btnRefresh = UITheme.createPrimaryButton("Tải lại");
         btnRefresh.addActionListener(e -> loadDashboard());
         header.add(btnRefresh, BorderLayout.EAST);
 
@@ -101,7 +101,7 @@ public class DashboardPanel extends JPanel {
                 BorderFactory.createMatteBorder(0, 4, 0, 0, accent),
                 BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(UITheme.BORDER),
-                        BorderFactory.createEmptyBorder(16, 16, 16, 16)
+                        BorderFactory.createEmptyBorder(16, 10, 16, 10)
                 )
         ));
 
@@ -109,7 +109,7 @@ public class DashboardPanel extends JPanel {
         lblTitle.setFont(UITheme.FONT_BOLD);
         lblTitle.setForeground(UITheme.TEXT_MUTED);
 
-        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 20));
         valueLabel.setForeground(accent);
 
         subLabel.setFont(UITheme.FONT_BODY);
@@ -124,10 +124,11 @@ public class DashboardPanel extends JPanel {
     private void loadDashboard() {
         AsyncTask.run(this, controller::getSummary, summary -> {
             lblRoomsValue.setText(str(summary.getOrDefault("totalRooms", 0)));
-            lblRoomsSub.setText("Trong: " + str(summary.getOrDefault("availableRooms", 0))
-                    + " | Dang thue: " + str(summary.getOrDefault("occupiedRooms", 0)));
+            lblRoomsSub.setText("Trống: " + str(summary.getOrDefault("availableRooms", 0))
+                    + "  •  Đã thuê: " + str(summary.getOrDefault("occupiedRooms", 0)));
             lblContractsValue.setText(str(summary.getOrDefault("activeContracts", 0)));
-            lblRevenueValue.setText(str(summary.getOrDefault("totalRevenue", 0)) + " VND");
+            lblRevenueValue.setText(java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN"))
+                    .format(summary.getOrDefault("totalRevenue", 0)) + " đ");
             lblOverdueValue.setText(str(summary.getOrDefault("overdueCount", 0)));
         }, err -> DialogUtil.showError(this, err.getMessage()));
 

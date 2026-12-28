@@ -19,7 +19,7 @@ public class ServerConfig {
     private final int sessionTimeoutMinutes;
 
     public ServerConfig(Properties props) {
-        this.host = props.getProperty("server.host", "0.0.0.0").trim();
+        this.host = System.getProperty("server.host", props.getProperty("server.host", "0.0.0.0")).trim();
         this.port = parseInt(props.getProperty("server.port"), ProtocolConstants.DEFAULT_PORT);
         this.threadPoolSize = Math.max(4, parseInt(props.getProperty("server.thread.pool.size"), 20));
         this.dbUrl = props.getProperty(

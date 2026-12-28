@@ -2,3 +2,4 @@ bin/
 *.class
 *.log
 config/server.properties
+.demo/

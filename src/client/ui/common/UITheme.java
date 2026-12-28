@@ -1,5 +1,10 @@
 package client.ui.common;
 
+import client.Vietnamese;
+import java.awt.Component;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
+import javax.swing.JList;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -39,6 +44,26 @@ public final class UITheme {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) {
         }
+        UIManager.put("OptionPane.yesButtonText", "Có");
+        UIManager.put("OptionPane.noButtonText", "Không");
+        UIManager.put("OptionPane.okButtonText", "Đồng ý");
+        UIManager.put("OptionPane.cancelButtonText", "Hủy");
+        UIManager.put("OptionPane.messageFont", FONT_BODY);
+        UIManager.put("OptionPane.buttonFont", FONT_BOLD);
+    }
+
+    public static JComboBox<String> comboBox(String[] codes) {
+        JComboBox<String> box = new JComboBox<>(codes);
+        box.setFont(FONT_BODY);
+        box.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                return super.getListCellRendererComponent(list, Vietnamese.label(value),
+                        index, selected, focused);
+            }
+        });
+        return box;
     }
 
     public static JButton createButton(String text, Color bgColor) {
@@ -50,7 +75,7 @@ public final class UITheme {
         button.setBorderPainted(false);
         button.setFocusPainted(false);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        button.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         return button;
     }
 
