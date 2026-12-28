@@ -6,29 +6,40 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableModel;
 
 import client.controller.LoginController;
+import client.controller.NotificationController;
+import client.controller.TenantPortalController;
 import client.network.SessionManager;
 import client.network.SocketClient;
+import client.ui.common.AsyncTask;
 import client.ui.common.DialogUtil;
+import client.ui.common.TableUtil;
 import client.ui.common.UITheme;
 import client.ui.login.LoginFrame;
 
 public class TenantDashboard extends JFrame {
     private final SocketClient socketClient;
     private final LoginController loginController;
+    private final TenantPortalController portalController;
+    private final NotificationController notificationController;
 
     private CardLayout cardLayout;
     private JPanel contentPanel;
@@ -36,15 +47,31 @@ public class TenantDashboard extends JFrame {
     private final Map<String, JButton> menuButtons = new LinkedHashMap<>();
     private String activeKey = "MY_ROOM";
 
+    // Profile labels
+    private JLabel lblFullName, lblNationalId, lblPhone, lblEmail;
+    private JLabel lblRoomCode, lblFloorArea, lblMonthlyRent, lblContractInfo;
+
+    // Tables
+    private DefaultTableModel contractModel;
+    private DefaultTableModel invoiceModel;
+    private DefaultTableModel invoiceDetailModel;
+    private DefaultTableModel paymentModel;
+    private DefaultTableModel notiModel;
+    private JTextArea txtNotiContent;
+    private Long selectedNotiId = null;
+
     public TenantDashboard(SocketClient socketClient) {
         this.socketClient = socketClient;
         this.loginController = new LoginController(socketClient);
+        this.portalController = new TenantPortalController(socketClient);
+        this.notificationController = new NotificationController(socketClient);
         initUI();
+        loadAllTenantData();
     }
 
     private void initUI() {
         setTitle("Rental Management System - Cong Nguoi Thue");
-        setSize(1100, 680);
+        setSize(1120, 700);
         setMinimumSize(new Dimension(960, 600));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -61,17 +88,342 @@ public class TenantDashboard extends JFrame {
         contentPanel.setBackground(UITheme.BG_LIGHT);
         contentPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        contentPanel.add(createPlaceholder("Phong & Ho so cua toi"), "MY_ROOM");
-        contentPanel.add(createPlaceholder("Hop dong cua toi"), "MY_CONTRACTS");
-        contentPanel.add(createPlaceholder("Hoa don cua toi"), "MY_INVOICES");
-        contentPanel.add(createPlaceholder("Lich su thanh toan"), "MY_PAYMENTS");
-        contentPanel.add(createPlaceholder("Thong bao cua toi"), "MY_NOTIFICATIONS");
+        contentPanel.add(createProfilePanel(), "MY_ROOM");
+        contentPanel.add(createContractsPanel(), "MY_CONTRACTS");
+        contentPanel.add(createInvoicesPanel(), "MY_INVOICES");
+        contentPanel.add(createPaymentsPanel(), "MY_PAYMENTS");
+        contentPanel.add(createNotificationsPanel(), "MY_NOTIFICATIONS");
 
         mainArea.add(contentPanel, BorderLayout.CENTER);
         add(mainArea, BorderLayout.CENTER);
 
         switchSection("MY_ROOM", "Phong & Ho so cua toi");
     }
+
+    private void loadAllTenantData() {
+        loadProfile();
+        loadContracts();
+        loadInvoices();
+        loadPayments();
+        loadNotifications();
+    }
+
+    // ==================== 5 MAN HINH CONG NGUOI THUE ====================
+
+    private JPanel createProfilePanel() {
+        JPanel root = new JPanel(new BorderLayout(0, 16));
+        root.setBackground(UITheme.BG_LIGHT);
+
+        JPanel cards = new JPanel(new GridLayout(1, 2, 16, 0));
+        cards.setBackground(UITheme.BG_LIGHT);
+
+        lblFullName = new JLabel("-");
+        lblNationalId = new JLabel("-");
+        lblPhone = new JLabel("-");
+        lblEmail = new JLabel("-");
+        cards.add(createInfoCard("Ho so ca nhan", new String[]{
+            "Ho va ten:", "So CCCD:", "So dien thoai:", "Email:"
+        }, new JLabel[]{lblFullName, lblNationalId, lblPhone, lblEmail}));
+
+        lblRoomCode = new JLabel("-");
+        lblFloorArea = new JLabel("-");
+        lblMonthlyRent = new JLabel("-");
+        lblContractInfo = new JLabel("-");
+        cards.add(createInfoCard("Thong tin phong dang thue", new String[]{
+            "Ma phong:", "Tang / Dien tich:", "Gia thue hang thang:", "Hop dong hien tai:"
+        }, new JLabel[]{lblRoomCode, lblFloorArea, lblMonthlyRent, lblContractInfo}));
+
+        root.add(cards, BorderLayout.NORTH);
+
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        bar.setBackground(UITheme.BG_LIGHT);
+        JButton btnReload = UITheme.createPrimaryButton("Tai lai thong tin");
+        btnReload.addActionListener(e -> loadProfile());
+        bar.add(btnReload);
+        root.add(bar, BorderLayout.CENTER);
+
+        return root;
+    }
+
+    private JPanel createInfoCard(String title, String[] labels, JLabel[] values) {
+        JPanel card = new JPanel(new BorderLayout(0, 14));
+        card.setBackground(UITheme.BG_CARD);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.BORDER),
+                BorderFactory.createEmptyBorder(20, 20, 20, 20)
+        ));
+
+        JLabel lblTitle = new JLabel(title);
+        lblTitle.setFont(UITheme.FONT_SUBTITLE);
+        lblTitle.setForeground(UITheme.PRIMARY);
+        card.add(lblTitle, BorderLayout.NORTH);
+
+        JPanel grid = new JPanel(new GridLayout(labels.length, 2, 10, 12));
+        grid.setBackground(UITheme.BG_CARD);
+        for (int i = 0; i < labels.length; i++) {
+            JLabel k = UITheme.createLabel(labels[i]);
+            k.setForeground(UITheme.TEXT_MUTED);
+            values[i].setFont(UITheme.FONT_BOLD);
+            values[i].setForeground(UITheme.TEXT_PRIMARY);
+            grid.add(k);
+            grid.add(values[i]);
+        }
+        card.add(grid, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel createContractsPanel() {
+        contractModel = TableUtil.createReadOnlyModel(new String[]{
+            "Ma hop dong", "Phong", "Ngay bat dau", "Ngay ket thuc", "Tien thue", "Tien coc", "Ngay han", "Trang thai"
+        });
+        return createSimpleTableTab(contractModel, "Tai lai hop dong", this::loadContracts);
+    }
+
+    private JPanel createInvoicesPanel() {
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(UITheme.BG_LIGHT);
+
+        JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        topBar.setBackground(UITheme.BG_LIGHT);
+        JButton btnReload = UITheme.createPrimaryButton("Tai lai hoa don");
+        btnReload.addActionListener(e -> loadInvoices());
+        topBar.add(btnReload);
+        root.add(topBar, BorderLayout.NORTH);
+
+        invoiceModel = TableUtil.createReadOnlyModel(new String[]{
+            "ID", "Ma hoa don", "Ky HD", "Ngay PH", "Han thanh toan", "Tong tien", "Da tra", "Con no", "Trang thai"
+        });
+        JTable tblInv = new JTable(invoiceModel);
+        TableUtil.styleTable(tblInv);
+
+        invoiceDetailModel = TableUtil.createReadOnlyModel(new String[]{
+            "Loai", "Dien giai", "So luong", "Don vi", "Don gia", "Thanh tien"
+        });
+        JTable tblDetail = new JTable(invoiceDetailModel);
+        TableUtil.styleTable(tblDetail);
+
+        tblInv.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tblInv.getSelectedRow() >= 0) {
+                int r = tblInv.convertRowIndexToModel(tblInv.getSelectedRow());
+                Object idObj = invoiceModel.getValueAt(r, 0);
+                if (idObj != null) {
+                    Long invId = Long.valueOf(String.valueOf(idObj));
+                    AsyncTask.run(this, () -> portalController.getMyInvoiceDetails(invId), details -> {
+                        invoiceDetailModel.setRowCount(0);
+                        for (Map<String, Object> d : details) {
+                            invoiceDetailModel.addRow(new Object[]{
+                                d.get("itemType"), d.get("description"), d.get("quantity"),
+                                d.get("unit"), d.get("unitPrice"), d.get("lineTotal")
+                            });
+                        }
+                    }, err -> DialogUtil.showError(this, err.getMessage()));
+                }
+            }
+        });
+
+        JPanel topCard = new JPanel(new BorderLayout());
+        topCard.setBackground(UITheme.BG_CARD);
+        topCard.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
+        topCard.add(new JScrollPane(tblInv), BorderLayout.CENTER);
+
+        JPanel bottomCard = new JPanel(new BorderLayout(0, 6));
+        bottomCard.setBackground(UITheme.BG_CARD);
+        bottomCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.BORDER),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)
+        ));
+        JLabel lbl = new JLabel("Chi tiet khoan thu cua hoa don dang chon");
+        lbl.setFont(UITheme.FONT_BOLD);
+        bottomCard.add(lbl, BorderLayout.NORTH);
+        bottomCard.add(new JScrollPane(tblDetail), BorderLayout.CENTER);
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, topCard, bottomCard);
+        split.setResizeWeight(0.6);
+        split.setDividerSize(8);
+        split.setBorder(null);
+        root.add(split, BorderLayout.CENTER);
+        return root;
+    }
+
+    private JPanel createPaymentsPanel() {
+        paymentModel = TableUtil.createReadOnlyModel(new String[]{
+            "Ma GD", "Invoice ID", "So tien", "Phuong thuc", "Ma tham chieu", "Thoi gian", "Trang thai", "Ghi chu"
+        });
+        return createSimpleTableTab(paymentModel, "Tai lai lich su thanh toan", this::loadPayments);
+    }
+
+    private JPanel createNotificationsPanel() {
+        JPanel root = new JPanel(new BorderLayout(16, 12));
+        root.setBackground(UITheme.BG_LIGHT);
+
+        notiModel = TableUtil.createReadOnlyModel(new String[]{
+            "ID", "Loai", "Tieu de", "Thoi gian gui", "Da doc luc"
+        });
+        JTable tbl = new JTable(notiModel);
+        TableUtil.styleTable(tbl);
+
+        JPanel tableCard = new JPanel(new BorderLayout());
+        tableCard.setBackground(UITheme.BG_CARD);
+        tableCard.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
+        tableCard.add(new JScrollPane(tbl), BorderLayout.CENTER);
+        root.add(tableCard, BorderLayout.CENTER);
+
+        JPanel detailCard = new JPanel(new BorderLayout(0, 12));
+        detailCard.setPreferredSize(new Dimension(320, 0));
+        detailCard.setBackground(UITheme.BG_CARD);
+        detailCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.BORDER),
+                BorderFactory.createEmptyBorder(16, 16, 16, 16)
+        ));
+
+        JLabel lbl = new JLabel("Noi dung thong bao");
+        lbl.setFont(UITheme.FONT_SUBTITLE);
+        detailCard.add(lbl, BorderLayout.NORTH);
+
+        txtNotiContent = new JTextArea();
+        txtNotiContent.setEditable(false);
+        txtNotiContent.setFont(UITheme.FONT_BODY);
+        txtNotiContent.setLineWrap(true);
+        txtNotiContent.setWrapStyleWord(true);
+        detailCard.add(new JScrollPane(txtNotiContent), BorderLayout.CENTER);
+
+        JPanel btns = new JPanel(new GridLayout(1, 2, 8, 0));
+        btns.setBackground(UITheme.BG_CARD);
+
+        JButton btnRead = UITheme.createSuccessButton("Danh dau da doc");
+        btnRead.addActionListener(e -> {
+            if (selectedNotiId == null) {
+                DialogUtil.showWarning(this, "Vui long chon thong bao.");
+                return;
+            }
+            Long id = selectedNotiId;
+            AsyncTask.run(this, () -> notificationController.markAsRead(id), msg -> {
+                DialogUtil.showInfo(this, msg);
+                loadNotifications();
+            }, err -> DialogUtil.showError(this, err.getMessage()));
+        });
+
+        JButton btnReload = UITheme.createSecondaryButton("Tai lai");
+        btnReload.addActionListener(e -> loadNotifications());
+
+        btns.add(btnRead);
+        btns.add(btnReload);
+        detailCard.add(btns, BorderLayout.SOUTH);
+
+        tbl.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tbl.getSelectedRow() >= 0) {
+                int r = tbl.convertRowIndexToModel(tbl.getSelectedRow());
+                Object idObj = notiModel.getValueAt(r, 0);
+                selectedNotiId = idObj != null ? Long.valueOf(String.valueOf(idObj)) : null;
+                loadSelectedNotiContent(selectedNotiId);
+            }
+        });
+
+        root.add(detailCard, BorderLayout.EAST);
+        return root;
+    }
+
+    private JPanel createSimpleTableTab(DefaultTableModel model, String btnText, Runnable onReload) {
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(UITheme.BG_LIGHT);
+
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        bar.setBackground(UITheme.BG_LIGHT);
+        JButton btn = UITheme.createPrimaryButton(btnText);
+        btn.addActionListener(e -> onReload.run());
+        bar.add(btn);
+        root.add(bar, BorderLayout.NORTH);
+
+        JTable tbl = new JTable(model);
+        TableUtil.styleTable(tbl);
+        JPanel card = new JPanel(new BorderLayout());
+        card.setBackground(UITheme.BG_CARD);
+        card.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
+        card.add(new JScrollPane(tbl), BorderLayout.CENTER);
+        root.add(card, BorderLayout.CENTER);
+        return root;
+    }
+
+    // ==================== TAI DU LIEU ====================
+
+    private void loadProfile() {
+        AsyncTask.run(this, portalController::getMyProfile, p -> {
+            lblFullName.setText(str(p.get("fullName")));
+            lblNationalId.setText(str(p.get("nationalId")));
+            lblPhone.setText(str(p.get("phone")));
+            lblEmail.setText(str(p.get("email")));
+            lblRoomCode.setText(str(p.get("roomCode")));
+            lblFloorArea.setText("Tang " + str(p.get("floor")) + " | " + str(p.get("areaM2")) + " m2");
+            lblMonthlyRent.setText(str(p.get("monthlyRent")) + " VND");
+            lblContractInfo.setText(str(p.get("contractCode")) + " (" + str(p.get("contractStatus")) + ")");
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    private void loadContracts() {
+        AsyncTask.run(this, portalController::getMyContracts, list -> {
+            contractModel.setRowCount(0);
+            for (Map<String, Object> c : list) {
+                contractModel.addRow(new Object[]{
+                    c.get("contractCode"), c.get("roomCode"), c.get("startDate"), c.get("endDate"),
+                    c.get("monthlyRent"), c.get("depositAmount"), c.get("paymentDueDay"), c.get("status")
+                });
+            }
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    private void loadInvoices() {
+        AsyncTask.run(this, portalController::getMyInvoices, list -> {
+            invoiceModel.setRowCount(0);
+            invoiceDetailModel.setRowCount(0);
+            for (Map<String, Object> i : list) {
+                invoiceModel.addRow(new Object[]{
+                    i.get("invoiceId"), i.get("invoiceCode"), i.get("billingMonth"),
+                    i.get("issuedDate"), i.get("dueDate"), i.get("totalAmount"),
+                    i.get("paidAmount"), i.get("remainingAmount"), i.get("status")
+                });
+            }
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    private void loadPayments() {
+        AsyncTask.run(this, portalController::getMyPayments, list -> {
+            paymentModel.setRowCount(0);
+            for (Map<String, Object> p : list) {
+                paymentModel.addRow(new Object[]{
+                    p.get("paymentCode"), p.get("invoiceId"), p.get("amount"), p.get("paymentMethod"),
+                    p.get("transactionReference"), p.get("paymentDate"), p.get("status"), p.get("note")
+                });
+            }
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    private void loadNotifications() {
+        AsyncTask.run(this, () -> notificationController.getNotifications(true), list -> {
+            notiModel.setRowCount(0);
+            for (Map<String, Object> n : list) {
+                notiModel.addRow(new Object[]{
+                    n.get("notificationId"), n.get("notificationType"), n.get("title"),
+                    n.get("sentAt"), n.get("readAt")
+                });
+            }
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    private void loadSelectedNotiContent(Long id) {
+        if (id == null) {
+            return;
+        }
+        AsyncTask.run(this, () -> notificationController.getNotifications(true), list -> {
+            for (Map<String, Object> n : list) {
+                if (String.valueOf(id).equals(String.valueOf(n.get("notificationId")))) {
+                    txtNotiContent.setText("Tieu de: " + str(n.get("title")) + "\n\n" + str(n.get("content")));
+                    return;
+                }
+            }
+        }, err -> DialogUtil.showError(this, err.getMessage()));
+    }
+
+    // ==================== SIDEBAR & HEADER ====================
 
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel(new BorderLayout());
@@ -160,7 +512,8 @@ public class TenantDashboard extends JFrame {
         header.setPreferredSize(new Dimension(0, 56));
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UITheme.BORDER),
-                BorderFactory.createEmptyBorder(0, 20, 0, 20)));
+                BorderFactory.createEmptyBorder(0, 20, 0, 20)
+        ));
 
         lblPageTitle = UITheme.createTitleLabel("Phong & Ho so cua toi");
         header.add(lblPageTitle, BorderLayout.WEST);
@@ -195,23 +548,15 @@ public class TenantDashboard extends JFrame {
         }
     }
 
-    private JPanel createPlaceholder(String text) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(UITheme.BG_CARD);
-        panel.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
-
-        JLabel label = new JLabel(text + " - Dang cho xay dung o chang tiep theo");
-        label.setFont(UITheme.FONT_SUBTITLE);
-        label.setForeground(UITheme.TEXT_MUTED);
-        panel.add(label);
-        return panel;
-    }
-
     private void handleLogout() {
         if (DialogUtil.confirm(this, "Ban co chac chan muon dang xuat khong?")) {
             loginController.logout();
             dispose();
             new LoginFrame(socketClient).setVisible(true);
         }
+    }
+
+    private String str(Object val) {
+        return val == null ? "-" : String.valueOf(val);
     }
 }

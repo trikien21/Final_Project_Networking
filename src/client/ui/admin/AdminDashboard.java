@@ -69,8 +69,8 @@ public class AdminDashboard extends JFrame {
         contentPanel.add(new UtilityPanel(socketClient), "UTILITIES");
         contentPanel.add(new InvoicePanel(socketClient), "INVOICES");
         contentPanel.add(new PaymentPanel(socketClient), "PAYMENTS");
-        contentPanel.add(createPlaceholder("Quan ly Tai khoan (F07)"), "USERS");
         contentPanel.add(new NotificationPanel(socketClient), "NOTIFICATIONS");
+        contentPanel.add(createPlaceholder("Thong bao & Nhac han"), "NOTIFICATIONS");
 
         mainArea.add(contentPanel, BorderLayout.CENTER);
         add(mainArea, BorderLayout.CENTER);

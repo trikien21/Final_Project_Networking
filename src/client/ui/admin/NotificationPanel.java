@@ -31,10 +31,10 @@ import client.ui.common.UITheme;
 
 public class NotificationPanel extends JPanel {
     private static final String[] COLUMNS = {
-        "ID", "User ID", "Invoice ID", "Loai", "Tieu de", "Noi dung", "Thoi gian gui", "Da doc luc", "Trang thai"
+            "ID", "User ID", "Invoice ID", "Loai", "Tieu de", "Noi dung", "Thoi gian gui", "Da doc luc", "Trang thai"
     };
     private static final String[] TYPES = {
-        "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
+            "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
     };
 
     private final NotificationController controller;
@@ -70,12 +70,11 @@ public class NotificationPanel extends JPanel {
         bar.setBackground(UITheme.BG_CARD);
         bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)
-        ));
+                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
 
         bar.add(UITheme.createLabel("Loai thong bao:"));
-        cboFilterType = new JComboBox<>(new String[]{
-            "TAT CA", "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
+        cboFilterType = new JComboBox<>(new String[] {
+                "TAT CA", "INVOICE_ISSUED", "PAYMENT_DUE", "PAYMENT_OVERDUE", "PAYMENT_RECEIVED", "GENERAL"
         });
         cboFilterType.setFont(UITheme.FONT_BODY);
         bar.add(cboFilterType);
@@ -126,8 +125,7 @@ public class NotificationPanel extends JPanel {
         card.setBackground(UITheme.BG_CARD);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)
-        ));
+                BorderFactory.createEmptyBorder(16, 16, 16, 16)));
 
         JLabel lblTitle = new JLabel("Gui & Xem chi tiet thong bao");
         lblTitle.setFont(UITheme.FONT_SUBTITLE);
@@ -212,10 +210,10 @@ public class NotificationPanel extends JPanel {
                 if (!"TAT CA".equals(filterType) && !filterType.equals(type)) {
                     continue;
                 }
-                tableModel.addRow(new Object[]{
-                    n.get("notificationId"), n.get("userId"), n.get("invoiceId"),
-                    type, n.get("title"), n.get("content"),
-                    n.get("sentAt"), n.get("readAt"), n.get("status")
+                tableModel.addRow(new Object[] {
+                        n.get("notificationId"), n.get("userId"), n.get("invoiceId"),
+                        type, n.get("title"), n.get("content"),
+                        n.get("sentAt"), n.get("readAt"), n.get("status")
                 });
             }
         }, err -> DialogUtil.showError(this, err.getMessage()));
@@ -230,7 +228,8 @@ public class NotificationPanel extends JPanel {
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("userId", Long.parseLong(txtUserId.getText().trim()));
-        data.put("invoiceId", txtInvoiceId.getText().trim().isEmpty() ? null : Long.parseLong(txtInvoiceId.getText().trim()));
+        data.put("invoiceId",
+                txtInvoiceId.getText().trim().isEmpty() ? null : Long.parseLong(txtInvoiceId.getText().trim()));
         data.put("notificationType", String.valueOf(cboType.getSelectedItem()));
         data.put("title", txtTitle.getText().trim());
         data.put("content", txtContent.getText().trim());
