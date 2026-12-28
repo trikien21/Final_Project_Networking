@@ -1,17 +1,24 @@
 package client.network;
 
-import java.io.*;
-import java.net.*;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Map;
 
 import client.config.ClientConfig;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-
+import common.dto.Request;
+import common.dto.Response;
+import common.protocol.JsonUtil;
+import common.protocol.ProtocolConstants;
 
 public class SocketClient {
     private final ClientConfig config;
@@ -23,15 +30,7 @@ public class SocketClient {
 
     public SocketClient(ClientConfig config) {
         this.config = config;
-        this.mapper = createObjectMapper();
-    }
-
-    private ObjectMapper createObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return objectMapper;
+        this.mapper = JsonUtil.getMapper();
     }
 
     public ObjectMapper getMapper() {
@@ -57,24 +56,26 @@ public class SocketClient {
             socket.setSoTimeout(config.getReadTimeoutMs());
 
             out = new BufferedWriter(
-                new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)
+                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)
             );
             in = new BufferedReader(
-                new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)
             );
         } catch (UnknownHostException e) {
             close();
             throw new IOException("Kh the tim thay dia chi Server: " + config.getServerHost(), e);
-        } catch(SocketTimeoutException e) {
+        } catch (SocketTimeoutException e) {
             close();
-            throw new IOException("Het thoi gian cho ket noi den Server (" + config.getServerHost() 
+            throw new IOException("Het thoi gian cho ket noi den Server (" + config.getServerHost()
                     + ":" + config.getServerPort() + ")", e);
         } catch (IOException e) {
             close();
             throw new IOException("Khong the ket noi den Server (" + config.getServerHost()
-                    + ":" + config.getServerPort() + "):" + e.getMessage(), e);        }
+                    + ":" + config.getServerPort() + "):" + e.getMessage(), e);
+        }
     }
-        public synchronized void close() {
+
+    public synchronized void close() {
         try {
             if (in != null) {
                 in.close();
@@ -98,39 +99,47 @@ public class SocketClient {
         socket = null;
     }
 
-    public synchronized String sendJson(String jsonRequest) throws IOException{
+    public synchronized String sendJson(String jsonRequest) throws IOException {
         if (!isConnected()) {
             connect();
         }
 
         try {
             out.write(jsonRequest);
-            out.write("\n");
+            out.write(ProtocolConstants.LINE_DELIMITER);
             out.flush();
 
             String responseLine = in.readLine();
             if (responseLine == null) {
                 close();
                 throw new IOException("Server da dong ket noi.");
-            } 
+            }
             return responseLine;
         } catch (SocketTimeoutException e) {
             close();
             throw new IOException("Server phan hoi qua thoi gian quy dinh.", e);
-        } catch(IOException e) {
+        } catch (IOException e) {
             close();
             throw new IOException("Loi truyen nhan du lieu voi Server: " + e.getMessage(), e);
         }
     }
 
+    /**
+     * Gui Request chuan cua common.dto va nhan Response chuan.
+     */
+    public synchronized Response send(Request request) throws IOException {
+        String requestJson = JsonUtil.toJson(request);
+        String responseJson = sendJson(requestJson);
+        return JsonUtil.fromJson(responseJson, Response.class);
+    }
+
+    /**
+     * Giu tuong thich nguoc cho cac Controller dang dung Map<String, Object>.
+     */
     public synchronized Map<String, Object> sendRequest(String action, String token, Object data) throws IOException {
-        Map<String, Object> requestMap = new LinkedHashMap<>();
-        requestMap.put("action", action);
-        if (token != null && !token.isEmpty()) {
-            requestMap.put("token", token);
-        }
-        requestMap.put("data", data);
-        String requestJson = mapper.writeValueAsString(requestMap);
+        String cleanToken = (token != null && !token.isEmpty()) ? token : null;
+        Request request = new Request(action, cleanToken, data);
+        String requestJson = JsonUtil.toJson(request);
         String responseJson = sendJson(requestJson);
         return mapper.readValue(responseJson, new TypeReference<Map<String, Object>>() {});
     }

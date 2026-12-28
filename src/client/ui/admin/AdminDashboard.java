@@ -62,15 +62,15 @@ public class AdminDashboard extends JFrame {
         contentPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
         // Dang ky cac man hinh (se thay bang Panel that o Chang 4 - 7)
-        contentPanel.add(createPlaceholder("Tong quan & Thong ke (F08)"), "DASHBOARD");
+        contentPanel.add(new DashboardPanel(socketClient), "DASHBOARD");
         contentPanel.add(new RoomPanel(socketClient), "ROOMS");
         contentPanel.add(new TenantPanel(socketClient), "TENANTS");
         contentPanel.add(new ContractPanel(socketClient), "CONTRACTS");
         contentPanel.add(new UtilityPanel(socketClient), "UTILITIES");
         contentPanel.add(new InvoicePanel(socketClient), "INVOICES");
         contentPanel.add(new PaymentPanel(socketClient), "PAYMENTS");
+        contentPanel.add(new UserPanel(socketClient), "USERS");
         contentPanel.add(new NotificationPanel(socketClient), "NOTIFICATIONS");
-        contentPanel.add(createPlaceholder("Thong bao & Nhac han"), "NOTIFICATIONS");
 
         mainArea.add(contentPanel, BorderLayout.CENTER);
         add(mainArea, BorderLayout.CENTER);
