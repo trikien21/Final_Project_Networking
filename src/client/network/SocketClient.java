@@ -51,16 +51,13 @@ public class SocketClient {
             socket = new Socket();
             socket.connect(
                     new InetSocketAddress(config.getServerHost(), config.getServerPort()),
-                    config.getConnectTimeoutMs()
-            );
+                    config.getConnectTimeoutMs());
             socket.setSoTimeout(config.getReadTimeoutMs());
 
             out = new BufferedWriter(
-                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)
-            );
+                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
             in = new BufferedReader(
-                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)
-            );
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         } catch (UnknownHostException e) {
             close();
             throw new IOException("Kh the tim thay dia chi Server: " + config.getServerHost(), e);
@@ -124,18 +121,13 @@ public class SocketClient {
         }
     }
 
-    /**
-     * Gui Request chuan cua common.dto va nhan Response chuan.
-     */
+
     public synchronized Response send(Request request) throws IOException {
         String requestJson = JsonUtil.toJson(request);
         String responseJson = sendJson(requestJson);
         return JsonUtil.fromJson(responseJson, Response.class);
     }
 
-    /**
-     * Giu tuong thich nguoc cho cac Controller dang dung Map<String, Object>.
-     */
     public synchronized Map<String, Object> sendRequest(String action, String token, Object data) throws IOException {
         String cleanToken = (token != null && !token.isEmpty()) ? token : null;
         Request request = new Request(action, cleanToken, data);
@@ -144,3 +136,5 @@ public class SocketClient {
         return mapper.readValue(responseJson, new TypeReference<Map<String, Object>>() {});
     }
 }
+
+        
