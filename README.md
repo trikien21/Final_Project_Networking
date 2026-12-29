@@ -11,7 +11,7 @@ Hai máy cần JDK 21. Chỉ máy Kiên cần MySQL Server 8.0 cài tại `C:\Pr
 
 1. Kiên mở **ChayServerLAN.cmd** và đợi dòng `TCP Server dang lang nghe`. Đọc cho Quyền địa chỉ ở dòng `IP NHAP TREN MAY CLIENT`. Giữ cửa sổ này mở.
 2. Quyền mở **ChayClientLAN.cmd** và nhập IP vừa nhận, ví dụ `192.168.1.10`. Chỉ nhập IP, không thêm `:5050`. Bấm **Kiểm tra** để thử kết nối hoặc đăng nhập trực tiếp bằng tài khoản ở mục 4.
-3. Muốn trình bày hai vai trò, mở thêm một Client rồi nhập cùng IP. Dùng **Đăng nhập** để làm việc với dữ liệu của Kiên. Các nút **Thử** chỉ xem dữ liệu ngoại tuyến.
+3. Muốn trình bày hai vai trò, mở thêm một Client rồi nhập cùng IP. Dùng **Đăng nhập** để làm việc với dữ liệu của Kiên.
 4. Khi xong, đóng các Client rồi nhấn **Ctrl+C** ở cửa sổ Server. Nếu đổi mạng, khởi động lại Server và xem IP mới.
 
 Nếu không kết nối được, kiểm tra hai máy có cùng Wi-Fi và mạng có cho phép các thiết bị liên lạc với nhau không. Nếu Windows hỏi, chỉ cho phép Java trên mạng riêng tin cậy. Có thể kiểm tra từ PowerShell máy Quyền bằng `Test-NetConnection 192.168.1.10 -Port 5050` với IP thật của Kiên. Không cần mở cổng MySQL.
@@ -131,4 +131,4 @@ powershell -ExecutionPolicy Bypass -File scripts\run-client.ps1
   ```powershell
   java -cp "bin;lib/*" server.test.ServerVerificationTest --live
   ```
-  *(Lưu ý: test `--live` sẽ tạo thêm dữ liệu test trong DB; nên import lại `seed.sql` sau khi test nếu muốn khôi phục dữ liệu sạch.)*
+  **Chú ý** `--live` ghi dữ liệu. Chỉ chạy trên bản thử nghiệm riêng có dữ liệu mẫu mới. Không chạy trên dữ liệu dùng để báo cáo hoặc nhập lại dữ liệu mẫu vào cơ sở dữ liệu đang dùng.

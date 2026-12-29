@@ -1,24 +1,18 @@
 package client.ui.admin;
 
+import client.ui.common.FormPanel;
+import static client.ui.common.TableUtil.str;
+
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -37,8 +31,6 @@ public class UserPanel extends JPanel {
 
     private final UserController controller;
 
-    private JTextField txtSearch;
-    private JComboBox<String> cboFilterRole;
     private DefaultTableModel tableModel;
     private JTable table;
 
@@ -59,50 +51,19 @@ public class UserPanel extends JPanel {
         setLayout(new BorderLayout(16, 16));
         setBackground(UITheme.BG_LIGHT);
 
-        add(createToolbar(), BorderLayout.NORTH);
+        JButton reload = UITheme.createSecondaryButton("Tải lại");
+        reload.addActionListener(e -> loadUsers());
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        toolbar.setOpaque(false);
+        toolbar.add(reload);
+        add(toolbar, BorderLayout.NORTH);
         add(createTableCard(), BorderLayout.CENTER);
         add(createFormCard(), BorderLayout.EAST);
     }
 
-    private JPanel createToolbar() {
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        bar.setBackground(UITheme.BG_CARD);
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)
-        ));
-
-        bar.add(UITheme.createLabel("Tên đăng nhập"));
-        txtSearch = UITheme.createTextField(16);
-        bar.add(txtSearch);
-
-        bar.add(UITheme.createLabel("Vai trò"));
-        cboFilterRole = UITheme.comboBox(new String[]{"TAT CA", "ADMIN", "TENANT"});
-        bar.add(cboFilterRole);
-
-        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
-        btnSearch.addActionListener(e -> searchUsers());
-        bar.add(btnSearch);
-
-        JButton btnReload = UITheme.createSecondaryButton("Tải lại");
-        btnReload.addActionListener(e -> {
-            txtSearch.setText("");
-            cboFilterRole.setSelectedIndex(0);
-            loadUsers();
-        });
-        bar.add(btnReload);
-
-        return bar;
-    }
-
     private JPanel createTableCard() {
-        JPanel card = new JPanel(new BorderLayout());
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
-
         tableModel = TableUtil.createReadOnlyModel(COLUMNS);
         table = new JTable(tableModel);
-        TableUtil.styleTable(table);
 
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
@@ -118,30 +79,11 @@ public class UserPanel extends JPanel {
             }
         });
 
-        card.add(new JScrollPane(table), BorderLayout.CENTER);
-        return card;
+        return TableUtil.tableCard(table);
     }
 
     private JPanel createFormCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setPreferredSize(new Dimension(330, 0));
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)
-        ));
-
-        JLabel lblTitle = new JLabel("Quản lý tài khoản");
-        lblTitle.setFont(UITheme.FONT_SUBTITLE);
-        lblTitle.setForeground(UITheme.TEXT_PRIMARY);
-        card.add(lblTitle, BorderLayout.NORTH);
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.gridx = 0;
+        FormPanel card = new FormPanel("Quản lý tài khoản");
 
         txtUsername = UITheme.createTextField(15);
         txtPassword = UITheme.createPasswordField(15);
@@ -151,20 +93,11 @@ public class UserPanel extends JPanel {
         txtTenantId = UITheme.createTextField(15);
         cboStatus = UITheme.comboBox(new String[]{"ACTIVE", "LOCKED", "INACTIVE"});
 
-        int r = 0;
-        r = addField(form, gbc, r, "Tên đăng nhập (*)", txtUsername);
-        r = addField(form, gbc, r, "Mật khẩu khi tạo mới (*)", txtPassword);
-        r = addField(form, gbc, r, "Vai trò", cboRole);
-        r = addField(form, gbc, r, "ID người thuê (nếu có)", txtTenantId);
-        addField(form, gbc, r, "Trạng thái", cboStatus);
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(UITheme.BG_CARD);
-        wrapper.add(form, BorderLayout.NORTH);
-        card.add(wrapper, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addField("Tên đăng nhập (*)", txtUsername);
+        card.addField("Mật khẩu khi tạo mới (*)", txtPassword);
+        card.addField("Vai trò", cboRole);
+        card.addField("ID người thuê (nếu có)", txtTenantId);
+        card.addField("Trạng thái", cboStatus);
 
         JButton btnCreate = UITheme.createSuccessButton("Tạo tài khoản");
         btnCreate.addActionListener(e -> handleCreate());
@@ -178,11 +111,7 @@ public class UserPanel extends JPanel {
         JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
-        actions.add(btnCreate);
-        actions.add(btnStatus);
-        actions.add(btnReset);
-        actions.add(btnClear);
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnCreate, btnStatus, btnReset, btnClear);
 
         syncTenantFieldState();
         return card;
@@ -196,26 +125,8 @@ public class UserPanel extends JPanel {
         }
     }
 
-    private int addField(JPanel panel, GridBagConstraints gbc, int row, String label, Component comp) {
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 3, 0);
-        panel.add(UITheme.createLabel(label), gbc);
-
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 10, 0);
-        panel.add(comp, gbc);
-        return row;
-    }
-
     private void loadUsers() {
         AsyncTask.run(this, controller::getAllUsers, this::renderTable,
-                err -> DialogUtil.showError(this, err.getMessage()));
-    }
-
-    private void searchUsers() {
-        String kw = txtSearch.getText();
-        String role = String.valueOf(cboFilterRole.getSelectedItem());
-        AsyncTask.run(this, () -> controller.searchUsers(kw, role), this::renderTable,
                 err -> DialogUtil.showError(this, err.getMessage()));
     }
 
@@ -293,9 +204,5 @@ public class UserPanel extends JPanel {
         txtTenantId.setText("");
         cboStatus.setSelectedIndex(0);
         syncTenantFieldState();
-    }
-
-    private String str(Object val) {
-        return val == null ? "" : String.valueOf(val);
     }
 }

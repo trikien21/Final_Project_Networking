@@ -3,7 +3,6 @@ package client.controller;
 import client.Vietnamese;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import client.network.SessionManager;
@@ -49,31 +48,20 @@ public class LoginController {
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     public String login(String username, String password) throws IOException {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("username", username.trim());
-        data.put("password", password);
+        Map<String, Object> data = Map.of("username", username.trim(), "password", password);
         Map<String, Object> response = socketClient.sendRequest("LOGIN", null, data);
         Vietnamese.checkSuccess(response);
-        Object rawData = response.get("data");
-        if (!(rawData instanceof Map)) {
+        // Server trả về mã phiên và thông tin tài khoản để mở đúng màn hình.
+        if (!(response.get("data") instanceof Map<?, ?> payload)
+                || !(payload.get("token") instanceof String token) || token.isBlank()
+                || !(payload.get("user") instanceof Map<?, ?> user)
+                || !(user.get("role") instanceof String role)
+                || !("ADMIN".equals(role) || "TENANT".equals(role))) {
             throw new IOException("Phản hồi đăng nhập không hợp lệ.");
         }
-        Map<String, Object> payload = (Map<String, Object>) rawData;
-        String token = payload.get("token") != null ? String.valueOf(payload.get("token")) : "";
-        Map<String, Object> userMap = payload.get("user") instanceof Map
-                ? (Map<String, Object>) payload.get("user")
-                : payload;
-        Long userId = toLong(userMap.get("userId"));
-        String loggedUsername = userMap.get("username") != null
-                ? String.valueOf(userMap.get("username"))
-                : username.trim();
-        String role = userMap.get("role") != null
-                ? String.valueOf(userMap.get("role"))
-                : "TENANT";
-        Long tenantId = toLong(userMap.get("tenantId"));
-        SessionManager.getInstance().setSession(token, userId, loggedUsername, role, tenantId);
+        String name = user.get("username") instanceof String value ? value : username.trim();
+        SessionManager.getInstance().setSession(token, name);
         return role;
     }
 
@@ -88,18 +76,5 @@ public class LoginController {
             SessionManager.getInstance().clear();
             socketClient.close();
         }
-    }
-
-    private Long toLong(Object value) {
-        if (value instanceof Number) {
-            return ((Number) value).longValue();
-        }
-        if (value instanceof String) {
-            try {
-                return Long.parseLong(((String) value).trim());
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return null;
     }
 }

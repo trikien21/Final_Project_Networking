@@ -45,7 +45,7 @@ public class DashboardPanel extends JPanel {
         setLayout(new BorderLayout(0, 18));
         setBackground(UITheme.BG_LIGHT);
 
-        // Hang 4 the KPI theo chuan UI/UX Pro Max
+        // Số liệu tổng hợp lấy từ Server.
         JPanel kpiStrip = new JPanel(new GridLayout(1, 4, 16, 0));
         kpiStrip.setBackground(UITheme.BG_LIGHT);
 
@@ -64,7 +64,7 @@ public class DashboardPanel extends JPanel {
 
         add(kpiStrip, BorderLayout.NORTH);
 
-        // Bang hoa don qua han con no (Truy van 7.4)
+        // Chỉ liệt kê hóa đơn quá hạn còn nợ.
         JPanel tableCard = new JPanel(new BorderLayout(0, 12));
         tableCard.setBackground(UITheme.BG_CARD);
         tableCard.setBorder(BorderFactory.createCompoundBorder(

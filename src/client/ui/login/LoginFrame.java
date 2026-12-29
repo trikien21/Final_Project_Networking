@@ -16,7 +16,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
 import client.controller.LoginController;
-import client.network.SessionManager;
 import client.network.SocketClient;
 import client.ui.admin.AdminDashboard;
 import client.ui.common.AsyncTask;
@@ -49,8 +48,8 @@ public class LoginFrame extends JFrame {
 
     private void initUI() {
         setTitle("Quản lý nhà trọ - Đăng nhập");
-        setSize(460, 610);
-        setMinimumSize(new Dimension(440, 600));
+        setSize(460, 540);
+        setMinimumSize(new Dimension(440, 530));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -58,15 +57,13 @@ public class LoginFrame extends JFrame {
         root.setBackground(UITheme.BG_LIGHT);
         root.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
 
-        // Card dang nhap o giua
         JPanel card = new JPanel(new BorderLayout(0, 16));
         card.setBackground(UITheme.BG_CARD);
-        card.setPreferredSize(new Dimension(380, 505));
+        card.setPreferredSize(new Dimension(380, 435));
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UITheme.BORDER),
                 BorderFactory.createEmptyBorder(28, 28, 24, 28)));
 
-        // Header
         JPanel headerPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         headerPanel.setBackground(UITheme.BG_CARD);
 
@@ -82,7 +79,6 @@ public class LoginFrame extends JFrame {
         headerPanel.add(lblSub);
         card.add(headerPanel, BorderLayout.NORTH);
 
-        // Form nhap lieu
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBackground(UITheme.BG_CARD);
         GridBagConstraints gbc = new GridBagConstraints();
@@ -141,33 +137,10 @@ public class LoginFrame extends JFrame {
 
         card.add(formPanel, BorderLayout.CENTER);
 
-        // Thanh demo offline (de xem truoc UI khi Server chua bat)
-        JPanel demoPanel = new JPanel(new GridLayout(1, 2, 10, 0));
-        demoPanel.setBackground(UITheme.BG_CARD);
-        demoPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, UITheme.BORDER),
-                BorderFactory.createEmptyBorder(12, 0, 0, 0)));
-
-        JButton btnDemoAdmin = UITheme.createSecondaryButton("Thử quản trị");
-        btnDemoAdmin.addActionListener(e -> openDemo("ADMIN"));
-
-        JButton btnDemoTenant = UITheme.createSecondaryButton("Thử người thuê");
-        btnDemoTenant.addActionListener(e -> openDemo("TENANT"));
-
-        demoPanel.add(btnDemoAdmin);
-        demoPanel.add(btnDemoTenant);
-        JPanel preview = new JPanel(new BorderLayout());
-        preview.setBackground(UITheme.BG_CARD);
-        JLabel previewTitle = UITheme.createLabel("Xem thử ngoại tuyến (không lưu)");
-        previewTitle.setHorizontalAlignment(SwingConstants.CENTER);
-        preview.add(previewTitle, BorderLayout.NORTH);
-        preview.add(demoPanel, BorderLayout.CENTER);
-        card.add(preview, BorderLayout.SOUTH);
-
         root.add(card);
         setContentPane(root);
 
-        // Cho phep bam Enter de dang nhap nhanh
+        // Nhấn Enter để đăng nhập.
         getRootPane().setDefaultButton(btnLogin);
     }
 
@@ -231,16 +204,6 @@ public class LoginFrame extends JFrame {
                     btnLogin.setText("Đăng nhập");
                     DialogUtil.showError(this, error.getMessage());
                 });
-    }
-
-    private void openDemo(String role) {
-        if (!btnLogin.isEnabled()) return;
-        if ("ADMIN".equals(role)) {
-            SessionManager.getInstance().setSession("DEMO_TOKEN", 1L, "admin_demo", "ADMIN", null);
-        } else {
-            SessionManager.getInstance().setSession("DEMO_TOKEN", 2L, "tenant_demo", "TENANT", 101L);
-        }
-        openDashboardByRole(role);
     }
 
     private void openDashboardByRole(String role) {

@@ -1,7 +1,5 @@
 package client.controller;
 
-import client.Vietnamese;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import client.network.SessionManager;
 import client.network.SocketClient;
 import common.model.Contract;
 import common.model.UtilityMeter;
@@ -22,24 +19,16 @@ import common.protocol.JsonUtil;
 public class InvoiceController {
     private final SocketClient socketClient;
 
-    // Dung chung danh sach Demo de PaymentController cap nhat so du / trang thai hoa don
-    private static final List<Map<String, Object>> DEMO_INVOICES = new ArrayList<>();
-    private static long demoNextId = 1;
-    private static boolean demoInitialized = false;
-
     public InvoiceController(SocketClient socketClient) {
         this.socketClient = socketClient;
-        initDemoDataOnce();
     }
 
     // Lấy tiền phòng và từng đồng hồ của đúng hợp đồng, đúng kỳ.
     public record Charges(List<Map<String, Object>> items, LocalDate dueDate) {}
 
     public Charges loadCharges(long contractId, String month) throws IOException {
-        Map<String, Object> result = socketClient.sendRequest("GET_CONTRACT_BY_ID",
-                getToken(), Map.of("contractId", contractId));
-        Vietnamese.checkSuccess(result);
-        Contract contract = JsonUtil.convertValue(result.get("data"), Contract.class);
+        Object result = socketClient.request("GET_CONTRACT_BY_ID", Map.of("contractId", contractId));
+        Contract contract = JsonUtil.convertValue(result, Contract.class);
         List<Map<String, Object>> items = new ArrayList<>();
         items.add(makeDetail("RENT", "Tiền phòng " + month, "1", "tháng",
                 contract.getMonthlyRent().toPlainString()));
@@ -71,29 +60,6 @@ public class InvoiceController {
         return new Charges(items, dueDate);
     }
 
-    private static synchronized void initDemoDataOnce() {
-        if (demoInitialized) {
-            return;
-        }
-        demoInitialized = true;
-
-        List<Map<String, Object>> d1 = new ArrayList<>();
-        d1.add(makeDetail("RENT", "Tiền phòng tháng 11/2026", "1", "tháng", "3000000"));
-        d1.add(makeDetail("ELECTRICITY", "Tiền điện (85,5 kWh)", "85.5", "kWh", "3500"));
-        d1.add(makeDetail("WATER", "Tiền nước (8 m³)", "8", "m3", "18000"));
-        d1.add(makeDetail("SERVICE", "Rác và Internet", "1", "tháng", "150000"));
-        DEMO_INVOICES.add(createDemoInvoice(
-                "INV-202611-001", 1L, "2026-11-01", "2026-12-01", "2026-12-05",
-                "ISSUED", "Hóa đơn tháng 11", d1, new BigDecimal("1000000")));
-
-        List<Map<String, Object>> d2 = new ArrayList<>();
-        d2.add(makeDetail("RENT", "Tiền phòng tháng 12/2026", "1", "tháng", "3000000"));
-        d2.add(makeDetail("SERVICE", "Rác và Internet", "1", "tháng", "150000"));
-        DEMO_INVOICES.add(createDemoInvoice(
-                "INV-202612-001", 1L, "2026-12-01", "2026-12-28", "2027-01-05",
-                "DRAFT", "Hóa đơn nháp tháng 12", d2, BigDecimal.ZERO));
-    }
-
     public static Map<String, Object> makeDetail(
             String itemType, String description, String qtyStr, String unit, String unitPriceStr) {
         BigDecimal qty = new BigDecimal(qtyStr);
@@ -108,71 +74,6 @@ public class InvoiceController {
         detail.put("unitPrice", price);
         detail.put("lineTotal", lineTotal);
         return detail;
-    }
-
-    private static Map<String, Object> createDemoInvoice(
-            String code, Long contractId, String billingMonth, String issuedDate, String dueDate,
-            String status, String notes, List<Map<String, Object>> details, BigDecimal paidAmount) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (Map<String, Object> d : details) {
-            total = total.add(toBigDecimal(d.get("lineTotal")));
-        }
-        BigDecimal remaining = total.subtract(paidAmount);
-        String finalStatus = status;
-        if ("ISSUED".equals(status) && paidAmount.compareTo(BigDecimal.ZERO) > 0) {
-            finalStatus = remaining.compareTo(BigDecimal.ZERO) <= 0 ? "PAID" : "PARTIALLY_PAID";
-        }
-
-        Map<String, Object> inv = new LinkedHashMap<>();
-        inv.put("invoiceId", demoNextId++);
-        inv.put("invoiceCode", code);
-        inv.put("contractId", contractId);
-        inv.put("billingMonth", billingMonth);
-        inv.put("issuedDate", issuedDate);
-        inv.put("dueDate", dueDate);
-        inv.put("totalAmount", total);
-        inv.put("paidAmount", paidAmount);
-        inv.put("remainingAmount", remaining);
-        inv.put("status", finalStatus);
-        inv.put("notes", notes);
-        inv.put("details", details);
-        return inv;
-    }
-
-    public static synchronized Map<String, Object> findDemoInvoiceById(Long invoiceId) {
-        initDemoDataOnce();
-        for (Map<String, Object> inv : DEMO_INVOICES) {
-            if (invoiceId.equals(toLong(inv.get("invoiceId")))) {
-                return inv;
-            }
-        }
-        return null;
-    }
-
-    public static synchronized void updateDemoInvoicePayment(Long invoiceId, BigDecimal totalCompletedPaid) {
-        Map<String, Object> inv = findDemoInvoiceById(invoiceId);
-        if (inv == null) {
-            return;
-        }
-        BigDecimal total = toBigDecimal(inv.get("totalAmount"));
-        BigDecimal remaining = total.subtract(totalCompletedPaid);
-        inv.put("paidAmount", totalCompletedPaid);
-        inv.put("remainingAmount", remaining);
-
-        String currentStatus = String.valueOf(inv.get("status"));
-        if (!"CANCELLED".equals(currentStatus)) {
-            if (totalCompletedPaid.compareTo(BigDecimal.ZERO) <= 0) {
-                inv.put("status", "ISSUED");
-            } else if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
-                inv.put("status", "PAID");
-            } else {
-                inv.put("status", "PARTIALLY_PAID");
-            }
-        }
-    }
-
-    private boolean isDemoMode() {
-        return "DEMO_TOKEN".equals(SessionManager.getInstance().getToken());
     }
 
     public String validate(
@@ -237,15 +138,8 @@ public class InvoiceController {
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getAllInvoices() throws IOException {
-        if (isDemoMode()) {
-            return new ArrayList<>(DEMO_INVOICES);
-        }
-        Map<String, Object> res = socketClient.sendRequest("GET_ALL_INVOICES", getToken(), null);
-        Vietnamese.checkSuccess(res);
-        Object data = res.get("data");
-        return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
+        return socketClient.requestList("GET_ALL_INVOICES", null);
     }
 
     public List<Map<String, Object>> searchInvoices(String keyword, String status) throws IOException {
@@ -271,66 +165,18 @@ public class InvoiceController {
 
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getInvoiceDetails(Long invoiceId) throws IOException {
-        if (isDemoMode()) {
-            Map<String, Object> inv = findDemoInvoiceById(invoiceId);
-            if (inv != null && inv.get("details") instanceof List) {
-                return (List<Map<String, Object>>) inv.get("details");
-            }
-            return new ArrayList<>();
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("invoiceId", invoiceId);
-        Map<String, Object> res = socketClient.sendRequest("GET_INVOICE_DETAIL", getToken(), payload);
-        Vietnamese.checkSuccess(res);
-        Object data = res.get("data");
-        if (data instanceof Map) {
-            Object details = ((Map<String, Object>) data).get("details");
-            if (details instanceof List) {
-                return (List<Map<String, Object>>) details;
-            }
-        } else if (data instanceof List) {
-            return (List<Map<String, Object>>) data;
-        }
-        return new ArrayList<>();
+        Map<String, Object> invoice = socketClient.requestMap("GET_INVOICE_DETAIL", Map.of("invoiceId", invoiceId));
+        Object details = invoice.get("details");
+        return details instanceof List ? (List<Map<String, Object>>) details : List.of();
     }
 
-    @SuppressWarnings("unchecked")
     public String createInvoice(Map<String, Object> data) throws IOException {
-        if (isDemoMode()) {
-            String code = String.valueOf(data.get("invoiceCode"));
-            String contractId = String.valueOf(data.get("contractId"));
-            String billingMonth = String.valueOf(data.get("billingMonth"));
-            for (Map<String, Object> inv : DEMO_INVOICES) {
-                if (code.equalsIgnoreCase(String.valueOf(inv.get("invoiceCode")))) {
-                    throw new IOException("Mã hóa đơn " + code + " đã tồn tại.");
-                }
-                if (contractId.equals(String.valueOf(inv.get("contractId")))
-                        && billingMonth.equals(String.valueOf(inv.get("billingMonth")))) {
-                    throw new IOException("Hợp đồng này đã có hóa đơn trong kỳ " + billingMonth + ".");
-                }
-            }
-            List<Map<String, Object>> details = (List<Map<String, Object>>) data.get("details");
-            Map<String, Object> created = createDemoInvoice(
-                    code,
-                    toLong(data.get("contractId")),
-                    billingMonth,
-                    data.get("issuedDate") != null ? String.valueOf(data.get("issuedDate")) : null,
-                    String.valueOf(data.get("dueDate")),
-                    String.valueOf(data.getOrDefault("status", "DRAFT")),
-                    String.valueOf(data.getOrDefault("notes", "")),
-                    details,
-                    BigDecimal.ZERO
-            );
-            DEMO_INVOICES.add(created);
-            return "Đã lập hóa đơn. Tổng tiền: " + created.get("totalAmount") + " (xem thử).";
-        }
-        Map<String, Object> res = socketClient.sendRequest("CREATE_INVOICE", getToken(), data);
-        Vietnamese.checkSuccess(res);
+        socketClient.request("CREATE_INVOICE", data);
         return "Đã lưu nháp. Chọn hóa đơn trong bảng và bấm Phát hành khi đã kiểm tra xong.";
     }
 
-    public String changeInvoiceStatus(Long invoiceId, String action, String targetStatus, String dueDate) throws IOException {
-        if ("ISSUED".equals(targetStatus)) {
+    public String changeInvoiceStatus(Long invoiceId, String action, String dueDate) throws IOException {
+        if ("ISSUE_INVOICE".equals(action)) {
             try {
                 if (LocalDate.parse(dueDate).isBefore(LocalDate.now())) {
                     throw new IOException("Hạn thanh toán đã qua. Hãy sửa hạn trước khi phát hành.");
@@ -339,45 +185,11 @@ public class InvoiceController {
                 throw new IOException("Hạn thanh toán phải có dạng yyyy-MM-dd.");
             }
         }
-        if (isDemoMode()) {
-            Map<String, Object> inv = findDemoInvoiceById(invoiceId);
-            if (inv == null) {
-                throw new IOException("Không tìm thấy hóa đơn.");
-            }
-            if ("CANCELLED".equals(targetStatus) && toBigDecimal(inv.get("paidAmount")).compareTo(BigDecimal.ZERO) > 0) {
-                throw new IOException("Không thể hủy hóa đơn đã có thanh toán.");
-            }
-            if ("ISSUED".equals(targetStatus)) {
-                if (!"DRAFT".equals(inv.get("status"))) throw new IOException("Chỉ có thể phát hành hóa đơn nháp.");
-                inv.put("issuedDate", LocalDate.now().toString());
-                inv.put("dueDate", dueDate);
-            }
-            inv.put("status", targetStatus);
-            return "Trạng thái hóa đơn mới: " + Vietnamese.label(targetStatus) + " (xem thử).";
-        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("invoiceId", invoiceId);
-        if ("ISSUED".equals(targetStatus)) payload.put("dueDate", dueDate);
-        Map<String, Object> res = socketClient.sendRequest(action, getToken(), payload);
-        Vietnamese.checkSuccess(res);
+        if ("ISSUE_INVOICE".equals(action)) payload.put("dueDate", dueDate);
+        socketClient.request(action, payload);
         return "Đã cập nhật trạng thái hóa đơn.";
-    }
-
-    private String getToken() {
-        return SessionManager.getInstance().getToken();
-    }
-
-    private static Long toLong(Object val) {
-        if (val instanceof Number) {
-            return ((Number) val).longValue();
-        }
-        if (val instanceof String) {
-            try {
-                return Long.parseLong(((String) val).trim());
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return null;
     }
 
     public static BigDecimal toBigDecimal(Object val) {

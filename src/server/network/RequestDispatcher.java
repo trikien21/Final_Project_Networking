@@ -65,6 +65,7 @@ public class RequestDispatcher {
             return Response.error(ProtocolConstants.CODE_BAD_REQUEST, "Thieu truong 'action' trong yeu cau.");
         }
 
+        // Dựa vào action để kiểm tra quyền và gọi hàm xử lý tương ứng.
         String action = request.getAction().trim().toUpperCase();
         String token = request.getToken();
         Object data = request.getData();

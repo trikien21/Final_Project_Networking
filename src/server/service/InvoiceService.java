@@ -184,6 +184,7 @@ public class InvoiceService {
                 throw ServerException.validation(
                         "Chi co the phat hanh hoa don o trang thai DRAFT (hien tai: " + inv.getStatus() + ").");
             }
+            // Ngày phát hành là ngày xác nhận, có thể khác ngày lập nháp.
             LocalDate issuedDate = LocalDate.now();
             LocalDate dueDate = PayloadUtil.getLocalDate(map, "dueDate");
             if (dueDate == null) dueDate = inv.getDueDate();

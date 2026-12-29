@@ -38,6 +38,7 @@ public class ClientHandler implements Runnable {
                      new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8))) {
 
             String line;
+            // Một dòng là một yêu cầu JSON. Một kết nối có thể gửi nhiều yêu cầu.
             while ((line = in.readLine()) != null) {
                 if (line.trim().isEmpty()) {
                     continue;

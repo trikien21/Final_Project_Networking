@@ -86,6 +86,7 @@ public class PaymentService {
 
         return db.executeInTransaction(conn -> {
             // Khoa dong hoa don TRUOC moi cau SELECT de tranh stale MVCC snapshot (REPEATABLE READ)
+            // Khóa hóa đơn trong giao dịch để hai máy không cùng thu vượt số tiền còn nợ.
             Invoice inv = invoiceDao.findByIdForUpdate(conn, invoiceId);
             if (inv == null) {
                 throw ServerException.notFound("Khong tim thay hoa don ID = " + invoiceId + ".");

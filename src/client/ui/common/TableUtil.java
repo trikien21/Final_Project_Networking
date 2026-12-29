@@ -4,6 +4,14 @@ import client.Vietnamese;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 import java.awt.Color;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import java.awt.Dimension;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
@@ -67,5 +75,44 @@ public final class TableUtil {
             column.setPreferredWidth(width);
         }
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    }
+
+    public static String str(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    public static JPanel tableCard(JTable table) {
+        styleTable(table);
+        JPanel card = new JPanel(new BorderLayout());
+        card.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
+        card.add(new JScrollPane(table), BorderLayout.CENTER);
+        return card;
+    }
+
+    public static JPanel searchBar(String label, JTextField keyword, JComboBox<String> status,
+                                   Runnable search, Runnable reload) {
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        bar.setBackground(UITheme.BG_CARD);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.BORDER),
+                BorderFactory.createEmptyBorder(12, 6, 12, 6)));
+        bar.add(UITheme.createLabel(label));
+        bar.add(keyword);
+        bar.add(UITheme.createLabel("Trạng thái"));
+        bar.add(status);
+
+        JButton find = UITheme.createPrimaryButton("Tìm");
+        find.addActionListener(e -> search.run());
+        keyword.addActionListener(e -> search.run());
+        bar.add(find);
+
+        JButton refresh = UITheme.createSecondaryButton("Tải lại");
+        refresh.addActionListener(e -> {
+            keyword.setText("");
+            status.setSelectedIndex(0);
+            reload.run();
+        });
+        bar.add(refresh);
+        return bar;
     }
 }

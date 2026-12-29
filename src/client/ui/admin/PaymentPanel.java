@@ -1,23 +1,16 @@
 package client.ui.admin;
 
+import client.ui.common.FormPanel;
+import static client.ui.common.TableUtil.str;
+
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -66,47 +59,15 @@ public class PaymentPanel extends JPanel {
     }
 
     private JPanel createToolbar() {
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setBackground(UITheme.BG_CARD);
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
-
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        left.setBackground(UITheme.BG_CARD);
-
-        left.add(UITheme.createLabel("Tìm giao dịch, hóa đơn"));
-        txtSearch = UITheme.createTextField(16);
-        left.add(txtSearch);
-
-        left.add(UITheme.createLabel("Trạng thái"));
+        txtSearch = UITheme.createTextField(15);
         cboFilterStatus = UITheme.comboBox(new String[] { "TAT CA", "COMPLETED", "VOIDED" });
-        left.add(cboFilterStatus);
-
-        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
-        btnSearch.addActionListener(e -> searchPayments());
-        left.add(btnSearch);
-
-        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
-        btnRefresh.addActionListener(e -> {
-            txtSearch.setText("");
-            cboFilterStatus.setSelectedIndex(0);
-            loadPayments();
-        });
-        left.add(btnRefresh);
-
-        bar.add(left, BorderLayout.WEST);
-        return bar;
+        return TableUtil.searchBar("Tìm giao dịch, hóa đơn", txtSearch, cboFilterStatus,
+                this::searchPayments, this::loadPayments);
     }
 
     private JPanel createTableCard() {
-        JPanel card = new JPanel(new BorderLayout());
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
-
         tableModel = TableUtil.createReadOnlyModel(COLUMNS);
         table = new JTable(tableModel);
-        TableUtil.styleTable(table);
 
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -114,29 +75,11 @@ public class PaymentPanel extends JPanel {
             }
         });
 
-        card.add(new JScrollPane(table), BorderLayout.CENTER);
-        return card;
+        return TableUtil.tableCard(table);
     }
 
     private JPanel createFormCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setPreferredSize(new Dimension(330, 0));
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)));
-
-        JLabel lblTitle = new JLabel("Ghi nhận thanh toán");
-        lblTitle.setFont(UITheme.FONT_SUBTITLE);
-        lblTitle.setForeground(UITheme.TEXT_PRIMARY);
-        card.add(lblTitle, BorderLayout.NORTH);
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.gridx = 0;
+        FormPanel card = new FormPanel("Ghi nhận thanh toán");
 
         txtPaymentCode = UITheme.createTextField(15);
         txtInvoiceId = UITheme.createTextField(15);
@@ -144,30 +87,12 @@ public class PaymentPanel extends JPanel {
         cboMethod = UITheme.comboBox(new String[] { "CASH", "BANK_TRANSFER", "QR" });
         txtReference = UITheme.createTextField(15);
 
-        txtNote = new JTextArea(3, 15);
-        txtNote.setFont(UITheme.FONT_BODY);
-        txtNote.setLineWrap(true);
-        txtNote.setWrapStyleWord(true);
-        JScrollPane noteScroll = new JScrollPane(txtNote);
-        noteScroll.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
-
-        int r = 0;
-        r = addField(form, gbc, r, "Mã giao dịch (*)", txtPaymentCode);
-        r = addField(form, gbc, r, "ID hóa đơn (*)", txtInvoiceId);
-        r = addField(form, gbc, r, "Số tiền thu (*)", txtAmount);
-        r = addField(form, gbc, r, "Phương thức", cboMethod);
-        r = addField(form, gbc, r, "Mã tham chiếu ngân hàng", txtReference);
-        addField(form, gbc, r, "Ghi chú", noteScroll);
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(UITheme.BG_CARD);
-        wrapper.add(form, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(wrapper);
-        scroll.setBorder(null);
-        card.add(scroll, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addField("Mã giao dịch (*)", txtPaymentCode);
+        card.addField("ID hóa đơn (*)", txtInvoiceId);
+        card.addField("Số tiền thu (*)", txtAmount);
+        card.addField("Phương thức", cboMethod);
+        card.addField("Mã tham chiếu ngân hàng", txtReference);
+        txtNote = card.addTextArea("Ghi chú", 3);
 
         JButton btnPay = UITheme.createSuccessButton("Ghi nhận");
         btnPay.addActionListener(e -> handleRecordPayment(btnPay));
@@ -178,27 +103,8 @@ public class PaymentPanel extends JPanel {
         JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
-        JButton btnReload = UITheme.createPrimaryButton("Tải lại");
-        btnReload.addActionListener(e -> loadPayments());
-
-        actions.add(btnPay);
-        actions.add(btnVoid);
-        actions.add(btnClear);
-        actions.add(btnReload);
-
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnPay, btnVoid, btnClear);
         return card;
-    }
-
-    private int addField(JPanel panel, GridBagConstraints gbc, int row, String label, Component comp) {
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 3, 0);
-        panel.add(UITheme.createLabel(label), gbc);
-
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 8, 0);
-        panel.add(comp, gbc);
-        return row;
     }
 
     private void loadPayments() {
@@ -306,9 +212,5 @@ public class PaymentPanel extends JPanel {
         cboMethod.setSelectedIndex(0);
         txtReference.setText("");
         txtNote.setText("");
-    }
-
-    private String str(Object val) {
-        return val == null ? "" : String.valueOf(val);
     }
 }

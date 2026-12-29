@@ -48,18 +48,17 @@ public class TenantDashboard extends JFrame {
     private final Map<String, JButton> menuButtons = new LinkedHashMap<>();
     private String activeKey = "MY_ROOM";
 
-    // Profile labels
     private JLabel lblFullName, lblNationalId, lblPhone, lblEmail;
     private JLabel lblRoomCode, lblFloorArea, lblMonthlyRent, lblContractInfo;
 
-    // Tables
     private DefaultTableModel contractModel;
     private DefaultTableModel invoiceModel;
     private DefaultTableModel invoiceDetailModel;
     private DefaultTableModel paymentModel;
     private DefaultTableModel notiModel;
     private JTextArea txtNotiContent;
-    private Long selectedNotiId = null;
+    private Long selectedNotiId;
+    private List<Map<String, Object>> notifications = List.of();
 
     public TenantDashboard(SocketClient socketClient) {
         this.socketClient = socketClient;
@@ -103,7 +102,7 @@ public class TenantDashboard extends JFrame {
         switchSection("MY_ROOM", "Phòng và hồ sơ của tôi");
     }
 
-    // ==================== 5 MAN HINH CONG NGUOI THUE ====================
+    // Các màn hình dành cho người thuê.
 
     private JPanel createProfilePanel() {
         JPanel root = new JPanel(new BorderLayout(0, 16));
@@ -309,12 +308,17 @@ public class TenantDashboard extends JFrame {
         detailCard.add(btns, BorderLayout.SOUTH);
 
         tbl.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && tbl.getSelectedRow() >= 0) {
-                int r = tbl.convertRowIndexToModel(tbl.getSelectedRow());
-                Object idObj = notiModel.getValueAt(r, 0);
-                selectedNotiId = idObj != null ? Long.valueOf(String.valueOf(idObj)) : null;
-                loadSelectedNotiContent(selectedNotiId);
+            if (e.getValueIsAdjusting()) return;
+            if (tbl.getSelectedRow() < 0) {
+                selectedNotiId = null;
+                txtNotiContent.setText("");
+                return;
             }
+            // Sau khi sắp xếp bảng, cần đổi vị trí đang chọn về vị trí trong danh sách gốc.
+            int row = tbl.convertRowIndexToModel(tbl.getSelectedRow());
+            Map<String, Object> n = notifications.get(row);
+            selectedNotiId = ((Number) n.get("notificationId")).longValue();
+            txtNotiContent.setText("Tiêu đề: " + str(n.get("title")) + "\n\n" + str(n.get("content")));
         });
 
         root.add(detailCard, BorderLayout.EAST);
@@ -342,7 +346,7 @@ public class TenantDashboard extends JFrame {
         return root;
     }
 
-    // ==================== TAI DU LIEU ====================
+    // Chỉ lấy dữ liệu của người thuê đang đăng nhập.
 
     private void loadProfile() {
         AsyncTask.run(this, portalController::getMyProfile, p -> {
@@ -401,6 +405,8 @@ public class TenantDashboard extends JFrame {
     private void loadNotifications() {
         AsyncTask.run(this, () -> notificationController.getNotifications(true), list -> {
             notiModel.setRowCount(0);
+            // Giữ lại nội dung để khi chọn một dòng không cần gọi Server lần nữa.
+            notifications = list;
             for (Map<String, Object> n : list) {
                 notiModel.addRow(new Object[]{
                     n.get("notificationId"), n.get("notificationType"), n.get("title"),
@@ -410,21 +416,7 @@ public class TenantDashboard extends JFrame {
         }, err -> DialogUtil.showError(this, err.getMessage()));
     }
 
-    private void loadSelectedNotiContent(Long id) {
-        if (id == null) {
-            return;
-        }
-        AsyncTask.run(this, () -> notificationController.getNotifications(true), list -> {
-            for (Map<String, Object> n : list) {
-                if (String.valueOf(id).equals(String.valueOf(n.get("notificationId")))) {
-                    txtNotiContent.setText("Tiêu đề: " + str(n.get("title")) + "\n\n" + str(n.get("content")));
-                    return;
-                }
-            }
-        }, err -> DialogUtil.showError(this, err.getMessage()));
-    }
-
-    // ==================== SIDEBAR & HEADER ====================
+    // Menu và tiêu đề.
 
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel(new BorderLayout());

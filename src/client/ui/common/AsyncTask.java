@@ -30,31 +30,17 @@ public final class AsyncTask {
         }
 
         SwingWorker<T, Void> worker = new SwingWorker<T, Void>() {
-            private Exception error;
-
+            // Chờ Server ở luồng riêng để cửa sổ vẫn nhận thao tác.
             @Override
-            protected T doInBackground() {
-                try {
-                    return backgroundTask.call();
-                } catch (Exception e) {
-                    this.error = e;
-                    return null;
-                }
+            protected T doInBackground() throws Exception {
+                return backgroundTask.call();
             }
 
+            // Swing gọi hàm này trên luồng giao diện khi công việc kết thúc.
             @Override
             protected void done() {
                 if (parent != null) {
                     parent.setCursor(Cursor.getDefaultCursor());
-                }
-
-                if (error != null) {
-                    if (onError != null) {
-                        onError.accept(error);
-                    } else {
-                        DialogUtil.showError(parent, error.getMessage());
-                    }
-                    return;
                 }
 
                 try {
@@ -63,6 +49,10 @@ public final class AsyncTask {
                         onSuccess.accept(result);
                     }
                 } catch (Exception e) {
+                    // get() bọc lỗi từ luồng nền. Lấy lỗi gốc để hiện đúng thông báo.
+                    if (e instanceof java.util.concurrent.ExecutionException && e.getCause() instanceof Exception cause) {
+                        e = cause;
+                    }
                     if (onError != null) {
                         onError.accept(e);
                     } else {

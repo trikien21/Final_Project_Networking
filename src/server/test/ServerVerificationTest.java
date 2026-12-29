@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import client.config.ClientConfig;
 import client.network.SocketClient;
+import client.controller.TenantPortalController;
 import common.dto.Request;
 import common.dto.Response;
 import common.enums.ContractStatus;
@@ -38,9 +39,8 @@ import server.security.SessionInfo;
 import server.security.TokenManager;
 
 /**
- * Bo kiem thu Server:
- * - Mac dinh: Chay Unit Test offline (khong can MySQL).
- * - Co tham so --live: Chay Integration Test toan bo 49 actions + RBAC + DB-01..DB-09 + da luong qua TCP.
+ * Mặc định chạy kiểm thử không cần MySQL.
+ * --live có ghi dữ liệu, chỉ chạy trên Server thử nghiệm với dữ liệu mẫu mới.
  */
 public class ServerVerificationTest {
     private static int passed = 0;
@@ -64,6 +64,18 @@ public class ServerVerificationTest {
 
     private static void runOfflineTests() throws Exception {
         System.out.println("--- Chay Offline Unit Tests ---");
+
+        // Dùng ngày cố định để kết quả không phụ thuộc ngày chạy bài.
+        LocalDate today = LocalDate.of(2026, 12, 28);
+        Map<String, Object> bill = mapOf("invoiceCode", "HD01", "status", "ISSUED", "dueDate", "2026-12-31");
+        check("Reminder at 3 days", TenantPortalController.paymentReminder(List.of(bill), today).contains("HD01"));
+        check("No reminder at 4 days", TenantPortalController.paymentReminder(List.of(bill), today.minusDays(1)).isEmpty());
+        bill.put("status", "PARTIALLY_PAID");
+        check("Overdue balance", TenantPortalController.paymentReminder(List.of(bill), today.plusDays(4)).contains("đã quá hạn"));
+        for (String status : List.of("PAID", "DRAFT", "CANCELLED")) {
+            bill.put("status", status);
+            check("No reminder for " + status, TenantPortalController.paymentReminder(List.of(bill), today).isEmpty());
+        }
 
         // 1. PasswordUtil
         String hash1 = PasswordUtil.hash("admin123");

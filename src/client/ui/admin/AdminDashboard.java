@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -84,7 +83,6 @@ public class AdminDashboard extends JFrame {
         sidebar.setPreferredSize(new Dimension(230, 0));
         sidebar.setBackground(UITheme.SIDEBAR_BG);
 
-        // Brand
         JPanel brandPanel = new JPanel(new GridLayout(2, 1, 0, 2));
         brandPanel.setBackground(UITheme.SIDEBAR_BG);
         brandPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -101,7 +99,6 @@ public class AdminDashboard extends JFrame {
         brandPanel.add(lblRole);
         sidebar.add(brandPanel, BorderLayout.NORTH);
 
-        // Danh sach menu
         JPanel menuPanel = new JPanel(new GridLayout(9, 1, 0, 4));
         menuPanel.setBackground(UITheme.SIDEBAR_BG);
         menuPanel.setBorder(BorderFactory.createEmptyBorder(4, 10, 10, 10));
@@ -121,7 +118,6 @@ public class AdminDashboard extends JFrame {
         menuWrapper.add(menuPanel, BorderLayout.NORTH);
         sidebar.add(menuWrapper, BorderLayout.CENTER);
 
-        // Nut Dang xuat o duoi cung
         JPanel footerPanel = new JPanel(new BorderLayout());
         footerPanel.setBackground(UITheme.SIDEBAR_BG);
         footerPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 16, 16));
@@ -206,18 +202,6 @@ public class AdminDashboard extends JFrame {
                 btn.setForeground(new Color(226, 232, 240));
             }
         }
-    }
-
-    private JPanel createPlaceholder(String text) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(UITheme.BG_CARD);
-        panel.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
-
-        JLabel label = new JLabel(text + " - Đang xây dựng");
-        label.setFont(UITheme.FONT_SUBTITLE);
-        label.setForeground(UITheme.TEXT_MUTED);
-        panel.add(label);
-        return panel;
     }
 
     private void handleLogout() {

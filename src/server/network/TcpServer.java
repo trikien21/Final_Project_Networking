@@ -38,6 +38,7 @@ public class TcpServer {
         while (running.get()) {
             try {
                 Socket clientSocket = serverSocket.accept();
+                // Giao kết nối cho một luồng trong nhóm để Server tiếp tục nhận máy khác.
                 executorService.submit(new ClientHandler(clientSocket, dispatcher));
             } catch (SocketException e) {
                 if (running.get()) {

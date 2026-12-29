@@ -1,18 +1,14 @@
 package client.ui.admin;
 
+import client.ui.common.FormPanel;
+import static client.ui.common.TableUtil.str;
+
 import java.time.LocalDate;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -106,11 +102,7 @@ public class UtilityPanel extends JPanel {
         tableCard.add(new JScrollPane(tbl), BorderLayout.CENTER);
         root.add(tableCard, BorderLayout.CENTER);
 
-        // Form ghi chi so
-        JPanel card = createFormContainer("Ghi chỉ số điện nước");
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = defaultGbc();
+        FormPanel card = new FormPanel("Ghi chỉ số điện nước");
 
         txtMeterId = UITheme.createTextField(15);
         txtContractId = UITheme.createTextField(15);
@@ -129,23 +121,15 @@ public class UtilityPanel extends JPanel {
         lblPreviewAmount.setFont(UITheme.FONT_BOLD);
         lblPreviewAmount.setForeground(UITheme.PRIMARY);
 
-        int r = 0;
-        r = addField(form, gbc, r, "ID đồng hồ (*)", txtMeterId);
-        r = addField(form, gbc, r, "ID hợp đồng (*)", txtContractId);
-        r = addField(form, gbc, r, "ID đơn giá (*)", cboRateId);
-        r = addField(form, gbc, r, "Kỳ hóa đơn (yyyy-MM-01) (*)", txtBillingMonth);
-        r = addField(form, gbc, r, "Ngày ghi (yyyy-MM-dd) (*)", txtReadingDate);
-        r = addField(form, gbc, r, "Chỉ số cũ (*)", txtPrevReading);
-        r = addField(form, gbc, r, "Chỉ số mới (*)", txtCurrReading);
-        r = addField(form, gbc, r, "Đơn giá áp dụng (*)", txtUnitPrice);
-        gbc.gridy = r;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(lblPreviewAmount, gbc);
-
-        card.add(wrapScroll(form), BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addField("ID đồng hồ (*)", txtMeterId);
+        card.addField("ID hợp đồng (*)", txtContractId);
+        card.addField("ID đơn giá (*)", cboRateId);
+        card.addField("Kỳ hóa đơn (yyyy-MM-01) (*)", txtBillingMonth);
+        card.addField("Ngày ghi (yyyy-MM-dd) (*)", txtReadingDate);
+        card.addField("Chỉ số cũ (*)", txtPrevReading);
+        card.addField("Chỉ số mới (*)", txtCurrReading);
+        card.addField("Đơn giá áp dụng (*)", txtUnitPrice);
+        card.addRow(lblPreviewAmount);
 
         JButton btnCalc = UITheme.createPrimaryButton("Tính thử");
         btnCalc.addActionListener(e -> previewCalculation());
@@ -167,11 +151,7 @@ public class UtilityPanel extends JPanel {
             lblPreviewAmount.setText("Tạm tính: 0 đ");
         });
 
-        actions.add(btnCalc);
-        actions.add(btnSave);
-        actions.add(btnReload);
-        actions.add(btnClear);
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnCalc, btnSave, btnReload, btnClear);
 
         root.add(card, BorderLayout.EAST);
         return root;
@@ -258,10 +238,7 @@ public class UtilityPanel extends JPanel {
         tableCard.add(new JScrollPane(tbl), BorderLayout.CENTER);
         root.add(tableCard, BorderLayout.CENTER);
 
-        JPanel card = createFormContainer("Thêm đơn giá mới");
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = defaultGbc();
+        FormPanel card = new FormPanel("Thêm đơn giá mới");
 
         cboRateType = UITheme.comboBox(new String[] { "ELECTRICITY", "WATER" });
         txtRateUnit = UITheme.createTextField(15);
@@ -275,16 +252,10 @@ public class UtilityPanel extends JPanel {
             txtRateUnit.setText("ELECTRICITY".equals(t) ? "kWh" : "m3");
         });
 
-        int r = 0;
-        r = addField(form, gbc, r, "Loại dịch vụ", cboRateType);
-        r = addField(form, gbc, r, "Đơn vị (*)", txtRateUnit);
-        r = addField(form, gbc, r, "Đơn giá (*)", txtRatePrice);
-        addField(form, gbc, r, "Ngày áp dụng (yyyy-MM-dd) (*)", txtEffectiveFrom);
-
-        card.add(wrapScroll(form), BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(1, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addField("Loại dịch vụ", cboRateType);
+        card.addField("Đơn vị (*)", txtRateUnit);
+        card.addField("Đơn giá (*)", txtRatePrice);
+        card.addField("Ngày áp dụng (yyyy-MM-dd) (*)", txtEffectiveFrom);
 
         JButton btnAdd = UITheme.createSuccessButton("Thêm đơn giá");
         btnAdd.addActionListener(e -> handleAddRate());
@@ -292,9 +263,7 @@ public class UtilityPanel extends JPanel {
         JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> loadRates());
 
-        actions.add(btnAdd);
-        actions.add(btnReload);
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnAdd, btnReload);
 
         root.add(card, BorderLayout.EAST);
         return root;
@@ -343,7 +312,7 @@ public class UtilityPanel extends JPanel {
         }, ex -> DialogUtil.showError(this, ex.getMessage()));
     }
 
-    // ==================== TAB 3: DONG HO ====================
+    // Quản lý đồng hồ theo phòng.
 
     private JPanel createMetersTab() {
         JPanel root = new JPanel(new BorderLayout(16, 16));
@@ -372,10 +341,7 @@ public class UtilityPanel extends JPanel {
         tableCard.add(new JScrollPane(tbl), BorderLayout.CENTER);
         root.add(tableCard, BorderLayout.CENTER);
 
-        JPanel card = createFormContainer("Thêm đồng hồ");
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = defaultGbc();
+        FormPanel card = new FormPanel("Thêm đồng hồ");
 
         txtMeterRoomId = UITheme.createTextField(15);
         cboMeterType = UITheme.comboBox(new String[] { "ELECTRICITY", "WATER" });
@@ -384,17 +350,11 @@ public class UtilityPanel extends JPanel {
         txtInstalledAt.setText(LocalDate.now().toString());
         cboMeterStatus = UITheme.comboBox(new String[] { "ACTIVE", "INACTIVE" });
 
-        int r = 0;
-        r = addField(form, gbc, r, "ID phòng (*)", txtMeterRoomId);
-        r = addField(form, gbc, r, "Loại đồng hồ", cboMeterType);
-        r = addField(form, gbc, r, "Số sê-ri đồng hồ (*)", txtMeterNumber);
-        r = addField(form, gbc, r, "Ngày lắp (yyyy-MM-dd) (*)", txtInstalledAt);
-        addField(form, gbc, r, "Trạng thái", cboMeterStatus);
-
-        card.add(wrapScroll(form), BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(1, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addField("ID phòng (*)", txtMeterRoomId);
+        card.addField("Loại đồng hồ", cboMeterType);
+        card.addField("Số sê-ri đồng hồ (*)", txtMeterNumber);
+        card.addField("Ngày lắp (yyyy-MM-dd) (*)", txtInstalledAt);
+        card.addField("Trạng thái", cboMeterStatus);
 
         JButton btnAdd = UITheme.createSuccessButton("Thêm đồng hồ");
         btnAdd.addActionListener(e -> handleAddMeter());
@@ -402,9 +362,7 @@ public class UtilityPanel extends JPanel {
         JButton btnReload = UITheme.createSecondaryButton("Tải lại");
         btnReload.addActionListener(e -> loadMeters());
 
-        actions.add(btnAdd);
-        actions.add(btnReload);
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnAdd, btnReload);
 
         root.add(card, BorderLayout.EAST);
         return root;
@@ -441,51 +399,5 @@ public class UtilityPanel extends JPanel {
             txtMeterNumber.setText("");
             loadMeters();
         }, ex -> DialogUtil.showError(this, ex.getMessage()));
-    }
-
-    private JPanel createFormContainer(String title) {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setPreferredSize(new Dimension(330, 0));
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)));
-        JLabel lbl = new JLabel(title);
-        lbl.setFont(UITheme.FONT_SUBTITLE);
-        lbl.setForeground(UITheme.TEXT_PRIMARY);
-        card.add(lbl, BorderLayout.NORTH);
-        return card;
-    }
-
-    private GridBagConstraints defaultGbc() {
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.gridx = 0;
-        return gbc;
-    }
-
-    private JScrollPane wrapScroll(JPanel form) {
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(UITheme.BG_CARD);
-        wrapper.add(form, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(wrapper);
-        scroll.setBorder(null);
-        return scroll;
-    }
-
-    private int addField(JPanel panel, GridBagConstraints gbc, int row, String label, Component comp) {
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 3, 0);
-        panel.add(UITheme.createLabel(label), gbc);
-
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 8, 0);
-        panel.add(comp, gbc);
-        return row;
-    }
-
-    private String str(Object val) {
-        return val == null ? "" : String.valueOf(val);
     }
 }

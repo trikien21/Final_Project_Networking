@@ -17,7 +17,6 @@ import javax.swing.JTextField;
 import javax.swing.UIManager;
 
 public final class UITheme {
-    // Bang mau chung
     public static final Color PRIMARY = new Color(37, 99, 235);
     public static final Color SIDEBAR_BG = new Color(30, 41, 59);
     public static final Color SIDEBAR_ACTIVE = new Color(51, 65, 85);
@@ -30,7 +29,6 @@ public final class UITheme {
     public static final Color DANGER = new Color(220, 38, 38);
     public static final Color WARNING = new Color(217, 119, 6);
 
-    // Font chu chung
     public static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 20);
     public static final Font FONT_SUBTITLE = new Font("Segoe UI", Font.BOLD, 15);
     public static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);

@@ -1,13 +1,9 @@
 package client.ui.admin;
 
+import client.ui.common.FormPanel;
+import static client.ui.common.TableUtil.str;
+
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -26,7 +22,6 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import client.controller.InvoiceController;
-import client.network.SessionManager;
 import client.network.SocketClient;
 import client.ui.common.AsyncTask;
 import client.ui.common.DialogUtil;
@@ -80,44 +75,16 @@ public class InvoicePanel extends JPanel {
     }
 
     private JPanel createToolbar() {
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setBackground(UITheme.BG_CARD);
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)
-        ));
-
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        left.setBackground(UITheme.BG_CARD);
-
-        left.add(UITheme.createLabel("Tìm mã, hợp đồng, kỳ"));
-        txtSearch = UITheme.createTextField(16);
-        left.add(txtSearch);
-
-        left.add(UITheme.createLabel("Trạng thái"));
+        txtSearch = UITheme.createTextField(15);
         cboFilterStatus = UITheme.comboBox(new String[]{
             "TAT CA", "DRAFT", "ISSUED", "PARTIALLY_PAID", "PAID", "CANCELLED"
         });
-        left.add(cboFilterStatus);
-
-        JButton btnSearch = UITheme.createPrimaryButton("Tìm");
-        btnSearch.addActionListener(e -> searchInvoices());
-        left.add(btnSearch);
-
-        JButton btnRefresh = UITheme.createSecondaryButton("Tải lại");
-        btnRefresh.addActionListener(e -> {
-            txtSearch.setText("");
-            cboFilterStatus.setSelectedIndex(0);
-            loadInvoices();
-        });
-        left.add(btnRefresh);
-
-        bar.add(left, BorderLayout.WEST);
-        return bar;
+        return TableUtil.searchBar("Tìm mã, hợp đồng, kỳ", txtSearch, cboFilterStatus,
+                this::searchInvoices, this::loadInvoices);
     }
 
     private JSplitPane createTablesArea() {
-        // Bang hoa don o tren
+        // Chọn hóa đơn ở bảng trên để xem từng khoản thu ở bảng dưới.
         JPanel topCard = new JPanel(new BorderLayout());
         topCard.setBackground(UITheme.BG_CARD);
         topCard.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
@@ -133,7 +100,6 @@ public class InvoicePanel extends JPanel {
         });
         topCard.add(new JScrollPane(invoiceTable), BorderLayout.CENTER);
 
-        // Bang chi tiet khoan thu o duoi
         JPanel bottomCard = new JPanel(new BorderLayout(0, 6));
         bottomCard.setBackground(UITheme.BG_CARD);
         bottomCard.setBorder(BorderFactory.createCompoundBorder(
@@ -159,25 +125,7 @@ public class InvoicePanel extends JPanel {
     }
 
     private JPanel createFormCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setPreferredSize(new Dimension(340, 0));
-        card.setBackground(UITheme.BG_CARD);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)
-        ));
-
-        JLabel lblTitle = new JLabel("Lập hóa đơn");
-        lblTitle.setFont(UITheme.FONT_SUBTITLE);
-        lblTitle.setForeground(UITheme.TEXT_PRIMARY);
-        card.add(lblTitle, BorderLayout.NORTH);
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UITheme.BG_CARD);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.gridx = 0;
+        FormPanel card = new FormPanel("Lập hóa đơn");
 
         txtInvoiceCode = UITheme.createTextField(15);
         txtContractId = UITheme.createTextField(15);
@@ -194,63 +142,34 @@ public class InvoicePanel extends JPanel {
         txtServiceAmount = UITheme.createTextField(15);
         txtNotes = UITheme.createTextField(15);
 
-        int r = 0;
-        r = addField(form, gbc, r, "Mã hóa đơn (*)", txtInvoiceCode);
-        r = addField(form, gbc, r, "ID hợp đồng (*)", txtContractId);
-        r = addField(form, gbc, r, "Kỳ hóa đơn (yyyy-MM-01) (*)", txtBillingMonth);
+        card.addField("Mã hóa đơn (*)", txtInvoiceCode);
+        card.addField("ID hợp đồng (*)", txtContractId);
+        card.addField("Kỳ hóa đơn (yyyy-MM-01) (*)", txtBillingMonth);
         btnLoad = UITheme.createSecondaryButton("Lấy tiền phòng và điện nước");
         btnLoad.addActionListener(e -> loadCharges());
-        btnLoad.setVisible(!"DEMO_TOKEN".equals(SessionManager.getInstance().getToken()));
-        gbc.gridy = r++;
-        form.add(btnLoad, gbc);
-        r = addField(form, gbc, r, "Ngày phát hành (yyyy-MM-dd)", txtIssuedDate);
-        r = addField(form, gbc, r, "Hạn thanh toán (yyyy-MM-dd) (*)", txtDueDate);
-        r = addField(form, gbc, r, "Tiền phòng", txtRentAmount);
-        r = addField(form, gbc, r, "Tiền điện", txtElectricityAmount);
-        r = addField(form, gbc, r, "Tiền nước", txtWaterAmount);
-        r = addField(form, gbc, r, "Phí dịch vụ khác", txtServiceAmount);
-        addField(form, gbc, r, "Ghi chú", txtNotes);
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(UITheme.BG_CARD);
-        wrapper.add(form, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(wrapper);
-        scroll.setBorder(null);
-        card.add(scroll, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new GridLayout(2, 2, 8, 8));
-        actions.setBackground(UITheme.BG_CARD);
+        card.addRow(btnLoad);
+        card.addField("Ngày phát hành (yyyy-MM-dd)", txtIssuedDate);
+        card.addField("Hạn thanh toán (yyyy-MM-dd) (*)", txtDueDate);
+        card.addField("Tiền phòng", txtRentAmount);
+        card.addField("Tiền điện", txtElectricityAmount);
+        card.addField("Tiền nước", txtWaterAmount);
+        card.addField("Phí dịch vụ khác", txtServiceAmount);
+        card.addField("Ghi chú", txtNotes);
 
         JButton btnCreate = UITheme.createSuccessButton("Lưu nháp");
         btnCreate.addActionListener(e -> handleCreate());
 
         JButton btnIssue = UITheme.createPrimaryButton("Phát hành");
-        btnIssue.addActionListener(e -> handleChangeStatus("ISSUE_INVOICE", "ISSUED", "phát hành"));
+        btnIssue.addActionListener(e -> handleChangeStatus("ISSUE_INVOICE", "phát hành"));
 
         JButton btnCancel = UITheme.createDangerButton("Hủy hóa đơn");
-        btnCancel.addActionListener(e -> handleChangeStatus("CANCEL_INVOICE", "CANCELLED", "hủy"));
+        btnCancel.addActionListener(e -> handleChangeStatus("CANCEL_INVOICE", "hủy"));
 
         JButton btnClear = UITheme.createSecondaryButton("Làm mới");
         btnClear.addActionListener(e -> clearForm());
 
-        actions.add(btnCreate);
-        actions.add(btnIssue);
-        actions.add(btnCancel);
-        actions.add(btnClear);
-
-        card.add(actions, BorderLayout.SOUTH);
+        card.setActions(btnCreate, btnIssue, btnCancel, btnClear);
         return card;
-    }
-
-    private int addField(JPanel panel, GridBagConstraints gbc, int row, String label, Component comp) {
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 3, 0);
-        panel.add(UITheme.createLabel(label), gbc);
-
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 8, 0);
-        panel.add(comp, gbc);
-        return row;
     }
 
     private void loadInvoices() {
@@ -358,6 +277,7 @@ public class InvoicePanel extends JPanel {
         AsyncTask.run(this, () -> controller.loadCharges(contractId, month), result -> {
             btnLoad.setEnabled(true);
             if (!id.equals(txtContractId.getText().trim()) || !month.equals(txtBillingMonth.getText().trim())) return;
+            // Giữ đúng hợp đồng và kỳ đã lấy chỉ số, tránh tính tiền nhầm phòng.
             charges = result.items();
             txtDueDate.setText(result.dueDate().toString());
             txtContractId.setEditable(false);
@@ -433,7 +353,7 @@ public class InvoicePanel extends JPanel {
         }
     }
 
-    private void handleChangeStatus(String action, String targetStatus, String label) {
+    private void handleChangeStatus(String action, String label) {
         if (selectedInvoiceId == null || invoiceTable.getSelectedRow() < 0) {
             DialogUtil.showWarning(this, "Chọn một hóa đơn trong bảng.");
             return;
@@ -442,7 +362,7 @@ public class InvoicePanel extends JPanel {
         String dueDate = txtDueDate.getText().trim();
         String code = str(invoiceModel.getValueAt(row, 1));
         String note = "";
-        if ("ISSUED".equals(targetStatus)) {
+        if ("ISSUE_INVOICE".equals(action)) {
             if (!"DRAFT".equals(invoiceModel.getValueAt(row, 9))) {
                 DialogUtil.showWarning(this, "Chỉ có thể phát hành hóa đơn nháp.");
                 return;
@@ -453,7 +373,7 @@ public class InvoicePanel extends JPanel {
             return;
         }
         Long invId = selectedInvoiceId;
-        AsyncTask.run(this, () -> controller.changeInvoiceStatus(invId, action, targetStatus, dueDate), msg -> {
+        AsyncTask.run(this, () -> controller.changeInvoiceStatus(invId, action, dueDate), msg -> {
             clearForm();
             DialogUtil.showInfo(this, msg);
             loadInvoices();
@@ -472,9 +392,5 @@ public class InvoicePanel extends JPanel {
         resetCharges();
         txtServiceAmount.setText("");
         txtNotes.setText("");
-    }
-
-    private String str(Object val) {
-        return val == null ? "" : String.valueOf(val);
     }
 }

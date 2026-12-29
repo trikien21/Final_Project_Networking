@@ -16,6 +16,7 @@ public class ClientMain {
 
         SwingUtilities.invokeLater(() -> {
             LoginFrame loginFrame = new LoginFrame(socketClient);
+            // Chạy LAN thì nhập IP máy Kiên. Chạy một máy giữ IP trong cấu hình.
             if (args.length > 0 && "--lan".equals(args[0])) {
                 loginFrame.promptForServer();
             }

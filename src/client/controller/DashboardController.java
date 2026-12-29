@@ -1,15 +1,9 @@
 package client.controller;
 
-import client.Vietnamese;
-
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import client.network.SessionManager;
 import client.network.SocketClient;
 
 public class DashboardController {
@@ -19,52 +13,11 @@ public class DashboardController {
         this.socketClient = socketClient;
     }
 
-    private boolean isDemoMode() {
-        return "DEMO_TOKEN".equals(SessionManager.getInstance().getToken());
-    }
-
-    @SuppressWarnings("unchecked")
     public Map<String, Object> getSummary() throws IOException {
-        if (isDemoMode()) {
-            Map<String, Object> summary = new LinkedHashMap<>();
-            summary.put("totalRooms", 4);
-            summary.put("availableRooms", 2);
-            summary.put("occupiedRooms", 1);
-            summary.put("activeContracts", 1);
-            summary.put("totalRevenue", new BigDecimal("1000000"));
-            summary.put("overdueCount", 1);
-            return summary;
-        }
-        Map<String, Object> res = socketClient.sendRequest("GET_DASHBOARD_SUMMARY", getToken(), null);
-        Vietnamese.checkSuccess(res);
-        Object data = res.get("data");
-        return data instanceof Map ? (Map<String, Object>) data : new LinkedHashMap<>();
+        return socketClient.requestMap("GET_DASHBOARD_SUMMARY", null);
     }
 
-    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getOverdueInvoices() throws IOException {
-        if (isDemoMode()) {
-            List<Map<String, Object>> list = new ArrayList<>();
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("invoiceCode", "INV-202611-001");
-            row.put("fullName", "Nguyễn Văn An");
-            row.put("phone", "0909123456");
-            row.put("dueDate", "2026-12-05");
-            row.put("totalAmount", new BigDecimal("3593250.00"));
-            row.put("paidAmount", new BigDecimal("1000000.00"));
-            row.put("remainingAmount", new BigDecimal("2593250.00"));
-            list.add(row);
-            return list;
-        }
-        Map<String, Object> res = socketClient.sendRequest("GET_OVERDUE_INVOICES", getToken(), null);
-        Vietnamese.checkSuccess(res);
-        Object data = res.get("data");
-        return data instanceof List ? (List<Map<String, Object>>) data : new ArrayList<>();
+        return socketClient.requestList("GET_OVERDUE_INVOICES", null);
     }
-
-    private String getToken() {
-        return SessionManager.getInstance().getToken();
-    }
-
-
 }
